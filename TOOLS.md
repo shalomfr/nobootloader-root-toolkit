@@ -9,21 +9,25 @@
 | # | כלי | סוג / CVE | טווח / מכשירים | דורש Shizuku? | שורד reboot? | קושי | תיעוד |
 |---|---|---|---|---|---|---|---|
 | 1 | **DirtyFrag / DFRoot** | CVE-2026-43284 — page-cache write (XFRM/ESP) | קרנלים פגיעים; Samsung-first + פורטים | לא | לא | בינוני-גבוה | [docs/dirtyfrag.md](docs/dirtyfrag.md) |
-| 2 | **DirtyWrap / DWRoot** | CVE-2026-145930 — page-cache write (kTLS) | דורש `CONFIG_TLS`; OnePlus/OPPO נבדקו | לא | לא | גבוה | [docs/dirtywrap.md](docs/dirtywrap.md) |
+| 2 | **DirtyWrap / DWRoot** | CVE-2026-145930 — page-cache write · kTLS | דורש `CONFIG_TLS`; OnePlus/OPPO נבדקו | לא | לא | גבוה | [docs/dirtywrap.md](docs/dirtywrap.md) |
 | 3 | **GhostLock** | CVE-2026-43499 — futex-PI UAF (`remove_waiter`) | Linux 2.6.39–7.1 עם `CONFIG_FUTEX_PI=y` | בחלק מהפורטים | לא | גבוה מאוד | [docs/cve-2026-43499-ghostlock.md](docs/cve-2026-43499-ghostlock.md) |
 | 4 | **CVE-2026-98260** | POSIX CPU timer UAF → `rb_erase` zero-write | GKI 5.10–6.18, build-specific | בחלק מהפורטים | לא | גבוה מאוד | [docs/cve-2026-98260.md](docs/cve-2026-98260.md) |
 | 5 | **CVE-2026-99491** (+CVE-2026-98499) | wacom HID sibling `touch_input` UAF דרך `/dev/uhid` | GKI 5.15–6.18, build-specific | בחלק מהפורטים | לא | גבוה מאוד | [docs/cve-2026-99491.md](docs/cve-2026-99491.md) |
-| 6 | **CVE-2026-64560** | POSIX CPU timer — non-leader exec race UAF | Linux 5.7+ עד התיקונים (2026-08) | בחלק מהפורטים | לא | גבוה מאוד | [docs/cve-2026-64560.md](docs/cve-2026-64560.md) |
+| 6 | **CVE-2026-64560** | POSIX CPU timer — non-leader exec race | Linux 5.7+ עד התיקונים (2026-08) | בחלק מהפורטים | לא | גבוה מאוד | [docs/cve-2026-64560.md](docs/cve-2026-64560.md) |
 | 7 | **RebirthRoot** | CVE-2026-143204 — Use-After-Rebirth (TCP OOO UAF) | Nothing Phone 2 / TCP/IP stack | **כן** | לא | גבוה מאוד | [docs/rebirthroot.md](docs/rebirthroot.md) |
+| 8 | **FFWheel** | CVE-2026-43049 — HID / `hidpp_probe` use-after-free | GKI Pixel (build‑specific); מאומת על חומרה | לא (דרך shell) | לא | גבוה מאוד | [docs/cve-2026-43049-ffwheel.md](docs/cve-2026-43049-ffwheel.md) |
+| 9 | **Sesame** | כלי-על: GhostLock (43499) + InfinityCore Timer (98260) + מחולל פרופילים | קרנלים 5.10–6.12; 77 פרופילים / 38 דגמים | לא | לא | גבוה | [docs/sesame.md](docs/sesame.md) |
+| 10 | **Shark-en** | כלי-על: 99491 (WACOM) + 98260 (runner/Timer) | OnePlus / OPPO / realme, לפי `uname -r` מלא | Stellar או Shizuku | לא | גבוה | [docs/shark-en.md](docs/shark-en.md) |
+| 11 | **Oplus Multi Root** | כלי-על: 99491 + 98260, עם ADB אלחוטי מובנה | OPPO / OnePlus / realme | אופציונלי (יש ADB פנימי) | לא | גבוה | [docs/oplus-multi-root.md](docs/oplus-multi-root.md) |
 
 ## סקירה מהירה — מכשירים ישנים / צ'יפסטים ספציפיים
 
 | # | כלי | סוג / CVE | טווח / מכשירים | שורד reboot? | קושי | תיעוד |
 |---|---|---|---|---|---|---|
-| 8 | **mtk-su** | אקספלויט דרייבר MediaTek | MediaTek MT67xx/MT81xx, ~2019 | לא | בינוני | [docs/mtk-su.md](docs/mtk-su.md) |
-| 9 | **unisoc-su** | CVE-2025-31710 — שירות `cmd_services` לא מאובטח | Unisoc / Spreadtrum, עד Android 13 | לא | גבוה | [docs/unisoc-su.md](docs/unisoc-su.md) |
-| 10 | **MiTV4 Utgard LPE** | Mali-400 GPU DMA (ללא CVE) | Xiaomi MiTV4 / Amlogic S905L2, Android 6 / kernel 3.14 | **כן** (הפורט מתקין `su` ב-`/system`) | בינוני-גבוה | [docs/mitv4-utgard-lpe.md](docs/mitv4-utgard-lpe.md) |
-| 11 | **Adreno KGSL (CVE-2025-21479)** | GPU micronode / SMMU → arbitrary physical R/W | Qualcomm Adreno 7xx (Quest 3/3S, iQOO Neo8, Y700 וכו') | לא | גבוה | [docs/research-and-limited.md](docs/research-and-limited.md) |
+| 12 | **mtk-su** | אקספלויט דרייבר MediaTek | MediaTek MT67xx/MT81xx, ~2019 | לא | בינוני | [docs/mtk-su.md](docs/mtk-su.md) |
+| 13 | **unisoc-su** | CVE-2025-31710 — שירות `cmd_services` לא מאובטח | Unisoc / Spreadtrum, עד Android 13 | לא | גבוה | [docs/unisoc-su.md](docs/unisoc-su.md) |
+| 14 | **MiTV4 Utgard LPE** | Mali-400 GPU DMA (ללא CVE) | Xiaomi MiTV4 / Amlogic S905L2, Android 6 / kernel 3.14 | **כן** (הפורט מתקין `su` ב-`/system`) | בינוני-גבוה | [docs/mitv4-utgard-lpe.md](docs/mitv4-utgard-lpe.md) |
+| 15 | **Adreno KGSL (CVE-2025-21479)** | GPU micronode / SMMU → arbitrary physical R/W | Qualcomm Adreno 7xx (Quest 3/3S, iQOO Neo8, Y700 וכו') | לא | גבוה | [docs/research-and-limited.md](docs/research-and-limited.md) |
 
 > שאר המחקרים והאקספלויטים ללא כלי root מלא (Bad Epoll, CVE-2026-49881, Zygote, Magica, CVE-2026-21385, CVE-2026-43074, RIPMaliUtgard) מרוכזים ב-[docs/research-and-limited.md](docs/research-and-limited.md).
 
@@ -127,11 +131,63 @@
 | **סטטוס** | v1.1; תבנית פורטינג עם `kernel_params.h` אפסי |
 | **תיעוד** | [docs/rebirthroot.md](docs/rebirthroot.md) |
 
+### 8. FFWheel (CVE-2026-43049)
+
+| שדה | ערך |
+|---|---|
+| **מקור** | https://github.com/JingMatrix/pixel-ksu-root |
+| **CVE** | CVE-2026-43049 (HID / `hidpp_probe()`) |
+| **קטגוריה** | UAF בדרייבר HID (`drivers/hid/hid-logitech-hidpp.c`) |
+| **מנגנון** | `/dev/uhid` יוצר sibling כוזב; `hidpp_probe()` משאיר reference ל-`hdev` שנהרס → UAF; משם KASLR + linear-map leak (Pixel KernelSnitch / maple-tree read) → fake pipe_buffer → patch `cred` + `selinux_state` → `finit_module` |
+| **מכשירים** | Pixel (GKI) — מסלול `ffwheel` מובנה ב-`cves/` של `pixel-ksu-root` |
+| **תוקן ב** | `f7a4c78bfeb3`; backports ב-ACK: `20130e92480a`, `0e9b1ff406b1` (Bulletin 2026-09) |
+| **יתרון** | מאומת על חומרה (shell → root); משתלב עם תשתית Pixel הקיימת של הפרויקט |
+| **חיסרון** | build-specific; הסתברותי; panic אפשרי; Pixel-first |
+| **סטטוס** | recipe פעיל ב-`pixel-ksu-root`; כלים נלווים: GhostLock (ברירת מחדל), Joyride (CVE-2026-93189, מועמד), BadEpoll (CVE-2026-46242) |
+| **תיעוד** | [docs/cve-2026-43049-ffwheel.md](docs/cve-2026-43049-ffwheel.md) |
+
+### 9. Sesame
+
+| שדה | ערך |
+|---|---|
+| **מקור** | https://github.com/Haoyu-UT/sesame-root (ענף `document`) |
+| **בסיס** | fork של ghostlock-app + Timer של CVE-2026-98260 |
+| **CVE** | CVE-2026-43499 + CVE-2026-98260 |
+| **טווח** | קרנלים 5.10 / 5.15 / 6.1 / 6.6 / 6.12; 77 פרופילים ל-38 דגמים |
+| **ייחוד** | מחולל פרופילים מה-kernel image; מסלולי page-free; עקיפות OPPO SecureGuard, MediaTek MKP, Samsung KDP |
+| **יתרון** | כלי-על אחד לשני CVE-ים; שיעורי הצלחה מדודים (למשל `select_stack` 10/10) |
+| **חיסרון** | root זמני; פרופיל פר-build; Samsung דורש diabl0w KernelSU |
+| **תיעוד** | [docs/sesame.md](docs/sesame.md) |
+
+### 10. Shark-en
+
+| שדה | ערך |
+|---|---|
+| **מקור** | https://github.com/kpgc10kai/Shark-en · upstream releases: https://github.com/Yunnijian/Shark-Releases |
+| **CVE** | CVE-2026-99491 (WACOM) + CVE-2026-98260 (runner / Timer) |
+| **מכשירים** | OnePlus / OPPO / realme (התאמה לפי `uname -r` מלא) |
+| **מנהלי SU** | KernelSU, KernelSU Next, BakaSU, SukiSU Ultra, SukiSU Nova, YukiSU, FinaSU |
+| **יתרון** | one-tap; כמה מסלולי CVE לבחירה; תמיכה במנהלים חדשים |
+| **חיסרון** | פרופילים לא stable (CPH2841, V2502W); בקשות התקן חדשות סגורות |
+| **תיעוד** | [docs/shark-en.md](docs/shark-en.md) |
+
+### 11. Oplus Multi Root
+
+| שדה | ערך |
+|---|---|
+| **מקור** | https://github.com/touchscale/Oplus-Multi-Root (`com.littlecodesauce.oplusroot`) |
+| **CVE** | CVE-2026-99491 + CVE-2026-98260 |
+| **מכשירים** | OPPO / OnePlus / realme |
+| **ערוץ הרשאה** | Shizuku **או** ADB אלחוטי מובנה (mDNS + קוד התאמה) |
+| **יתרון** | ללא Shizuku; מעבר אוטומטי למסלול ה-CVE האחרון אחרי reboot; ייצוא לוג מלא |
+| **חיסרון** | פר-build; הפצה דרך mirrors; root זמני |
+| **תיעוד** | [docs/oplus-multi-root.md](docs/oplus-multi-root.md) |
+
 ---
 
 ## פירוט — מכשירים ישנים / צ'יפסטים ספציפיים
 
-### 8. mtk-su
+### 12. mtk-su
 
 | שדה | ערך |
 |---|---|
@@ -143,7 +199,7 @@
 | **חיסרון** | תלוי גרסת קרנל/פאץ'; מתוקן ב-FW חדשים; Android 6+ · dm-verity |
 | **תיעוד** | [docs/mtk-su.md](docs/mtk-su.md) |
 
-### 9. unisoc-su
+### 13. unisoc-su
 
 | שדה | ערך |
 |---|---|
@@ -157,7 +213,7 @@
 | **חיסרון** | תהליך רב-שלבי עם תזמון קריטי; SELinux נשאר enforcing |
 | **תיעוד** | [docs/unisoc-su.md](docs/unisoc-su.md) |
 
-### 10. MiTV4 / Amlogic Mali-400 Utgard LPE (ללא CVE)
+### 14. MiTV4 / Amlogic Mali-400 Utgard LPE (ללא CVE)
 
 | שדה | ערך |
 |---|---|
@@ -169,7 +225,7 @@
 | **סטטוס** | מאומת על MiTV4; ללא CVE |
 | **תיעוד** | [docs/mitv4-utgard-lpe.md](docs/mitv4-utgard-lpe.md) |
 
-### 11. Adreno KGSL (CVE-2025-21479)
+### 15. Adreno KGSL (CVE-2025-21479)
 
 | שדה | ערך |
 |---|---|
@@ -226,6 +282,17 @@
 >
 > 🔎 **סינון אוטומטי:** כל הפורטים והכלים שלמטה (וגם כלים כלליים ומחקרים נלווים) נמצאים ב-dataset של [מנוע ההתאמה](https://unisocsu.github.io/nobootloader-root-toolkit/finder.html) — אפשר להזין דגם/שם קוד/גרסת קרנל ולקבל רק את מה שרלוונטי.
 
+### כלי-על ומאגדים (2026)
+
+| כלי / פרויקט | בסיס | מכשירים / הערות |
+|---|---|---|
+| [Haoyu-UT/sesame-root](https://github.com/Haoyu-UT/sesame-root) | GhostLock (43499) + InfinityCore Timer (98260) | 77 פרופילים / 38 דגמים, 5.10–6.12, מחולל פרופילים מ-kernel image |
+| [kpgc10kai/Shark-en](https://github.com/kpgc10kai/Shark-en) | 99491 + 98260 | OnePlus / OPPO / realme, 7 מנהלי SU, פרופיל לפי `uname -r` |
+| [touchscale/Oplus-Multi-Root](https://github.com/touchscale/Oplus-Multi-Root) | 99491 + 98260 | OPPO / OnePlus / realme, Shizuku או ADB אלחוטי מובנה |
+| [MVN123123123123123/chillets-laboratory](https://github.com/MVN123123123123123/chillets-laboratory) | TimerRoot fork (98260) | פרופילים מ-`uname -r` + page size, Shizuku, שרשרת Samsung DEFEX/KDP, auto-root ב-boot |
+| [qq2070006042-create/yuehong-privilege-assistant](https://github.com/qq2070006042-create/yuehong-privilege-assistant) | מאגד (`roro.stellar.yuehong`) | Stellar / DirtyFrag-vr / GhostLock / GhostKey (98260) / uhidroot (99491) / vivo wired |
+| [jonrazta89/1Root-S26](https://github.com/jonrazta89/1Root-S26) | 98260 + 99491 | Samsung S26 / S25 / S24 / S23 / A-series / tablets, Shizuku + OneSU |
+
 ### סביב DirtyFrag / DirtyWrap / GhostLock
 
 | כלי / פרויקט | בסיס | מכשירים / הערות |
@@ -237,7 +304,7 @@
 | [HoneyWhiteCloud/DirtyWrap-Android](https://github.com/HoneyWhiteCloud/DirtyWrap-Android) | DirtyWrap | בינארי יחיד + שרשרת netd→init |
 | [VoidInTheShell/DWRoot](https://github.com/VoidInTheShell/DWRoot) | DirtyWrap + DirtyFrag | אפליקציה + CLI + GUI; SukiSU Nova / KernelSU |
 | [LSPosed/LSPromise](https://github.com/LSPosed/LSPromise) | CVE-2026-49881 + DirtyFrag | Pixel 10 Android 17 initial release |
-| [DONGDERS/DirtyFalg-vr](https://github.com/DONGDERS/DirtyFalg-vr) | DirtyFrag | vivo/iQOO |
+| [DONGDERS/DirtyFalg-vr](https://github.com/DONGDERS/DirtyFalg-vr) | DirtyFrag (CVE-2026-43284) | vivo/iQOO: כיבוי `vr.ko` דרך `__tracepoint_sys_exit->funcs` (W1c), אתחול BTF אוטומטי, מחלץ offsets מ-boot image (`libvrext.so`, Rust), לוג `kmsglog` עם fsync; 8 KMI‑ים של GKI |
 | [RemiPelloux/GalaxyCrash](https://github.com/RemiPelloux/GalaxyCrash) | DirtyFrag | Galaxy stability fork |
 | [kuuky29/UniRoot](https://github.com/kuuky29/UniRoot) | DirtyFrag + GhostLock | Samsung Galaxy |
 | [shangu2003/SamsungRootKit](https://github.com/shangu2003/SamsungRootKit) | DirtyFrag + GhostLock | ארגז כלים אופליין ל-Samsung + DFReroot |
@@ -265,7 +332,7 @@
 | [Dream-Rainy/CVE-2026-98260](https://github.com/Dream-Rainy/CVE-2026-98260) | Xiaomi 17 (`pudding`, 6.12.69) | מאומת על חומרה; `pudding-global` נגזר סטטית |
 | [woshigenm/CVE-2026-98260](https://github.com/woshigenm/CVE-2026-98260) | Honor MagicPad3 Pro (YLP-W00, 6.12.38) | PoC/EXP + KernelSU |
 | [okk30721-cell/cve-2026-98260-ksu](https://github.com/okk30721-cell/cve-2026-98260-ksu) | iQOO Z9 Turbo (V2352A, 6.1.145) | אפליקציה עם Shizuku |
-| [kpgc10kai/Shark](https://github.com/kpgc10kai/Shark) | OnePlus/OPPO/Realme/Xiaomi | one-tap + החלפת 7 מנהלים |
+| [kpgc10kai/Shark](https://github.com/kpgc10kai/Shark) | OnePlus/OPPO/Realme/Xiaomi | one-tap + החלפת 7 מנהלים; ה-fork האנגלי הפעיל: [Shark-en](https://github.com/kpgc10kai/Shark-en) |
 | [MocLG/Time-My-Galaxy](https://github.com/MocLG/Time-My-Galaxy) | Samsung per-build | signed bundle + DirtyFrag fallback |
 | [yoro1836/SamTimer](https://github.com/yoro1836/SamTimer) | Samsung (למשל SM-S921N, 6.1.162) | KernelSU-Next |
 | [NanoTurtle1145/root-my-s24](https://github.com/NanoTurtle1145/root-my-s24) | Galaxy S24 / Z Flip6 / Fold6 | GhostLock + 98260 |
@@ -285,7 +352,6 @@
 | [Yunnijian/CVE-2026-99491](https://github.com/Yunnijian/CVE-2026-99491) | OnePlus 16 (6.18.21), iQOO 15 (6.12.58) | מאומת על OnePlus 16; `k61821w` — בינארי יחיד |
 | [woshigenm/CVE-2026-99491](https://github.com/woshigenm/CVE-2026-99491) | Redmi K70 `vermeer` (5.15.178) | הפורט המקורי |
 | [aapplle/uhidroot](https://github.com/aapplle/uhidroot) | OPPO / OnePlus / realme (35 builds) | אפליקציית Compose + כיול boot.img offline |
-| [jonrazta89/1Root-S26](https://github.com/jonrazta89/1Root-S26) | Samsung S26 / S25 / S24 / S23 / A-series / tablets | 98260 + 99491, Shizuku + OneSU |
 
 ### סביב CVE-2026-64560
 

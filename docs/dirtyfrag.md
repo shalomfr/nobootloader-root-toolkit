@@ -88,6 +88,20 @@ IV = AES_ECB_DEC(key, current_content) XOR desired_content
 
 `CVE-2026-49881` הוא באג לוגי ב-`InCallController.java` (Telecom) שמאפשר טעינת קוד של אפליקציה שרירותית בתוך `system_server` (בגלל `CONTEXT_INCLUDE_CODE | CONTEXT_IGNORE_SECURITY`). משם השרשרת עוברת ל-`com.android.networkstack` (שיכול לטעון ספריות native מתוך APK), ושם מפעילה את DirtyFrag. התיקון ל-`CVE-2026-49881` נכנס ב-SPL 2026-09-01.
 
+### DirtyFalg-vr — התאמה ל-vivo / iQOO
+
+הפורק של DONGDERS נבנה סביב CVE-2026-43284 ומוסיף שכבת התאמה ל-ROM-ים של vivo/iQOO, שבהם `vr.ko` (מודול ההגנה של vivo) חוסם או מנטר את השרשרת:
+
+| רכיב | מה הוא עושה |
+|---|---|
+| **כיבוי `vr.ko` (W1c)** | אימות `W1c` ואז disarm של ה-hook דרך `__tracepoint_sys_exit->funcs` — קודם מכבים את הניטור, ורק אחר כך מריצים את DirtyFrag |
+| **BTF אוטומטי** | פתרון סמלים/אופסטים מה-BTF של הקרנל בזמן ריצה במקום טבלה ידנית |
+| **מחלץ offsets מ-boot image** | `libvrext.so` (Rust) שולף offsets מתוך boot image של המכשיר; משמש לבניית פרופיל ל-build |
+| **`kmsglog` עם fsync** | לוג קרנל נכתב ונשמר ל-disk (fsync) כדי לשרוד panic/reboot ולאפשר ניתוח כשל |
+| **8 KMI-ים** | מודולים מחויבים ל-`android12-5.10` … `android17-6.18` |
+
+> גם כאן ה-root זמני, וההתאמה היא פר-build. אין להעביר פרופיל או offsets בין מכשירי vivo/iQOO שונים.
+
 ## מגבלות וסיכונים
 
 - **temp-root בלבד** — reboot מנקה הכל. לקביעות צריך כלי נוסף (כמו DFReroot) או שימוש חוזר בכל boot.

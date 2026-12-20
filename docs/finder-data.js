@@ -43,12 +43,14 @@
     c99491:    { label: 'CVE-2026-99491',          chip: 'info' },
     c64560:    { label: 'CVE-2026-64560',          chip: 'info' },
     uar:       { label: 'RebirthRoot · UAR',       chip: 'info' },
+    ffwheel:   { label: 'FFWheel · CVE-2026-43049', chip: 'info' },
+    super:     { label: 'כלי-על · 43499/98260/99491', chip: 'info' },
     adreno:    { label: 'Adreno · CVE-2025-21479', chip: 'warn' },
     utgard:    { label: 'Mali Utgard · MiTV4',     chip: 'warn' },
     research:  { label: 'מחקר',                   chip: 'warn' }
   };
 
-  /* 10 הכלים המתועדים לעומק. match מוגדר ב-finder-engine.js לפי id. */
+  /* 14 הכלים המתועדים לעומק. match מוגדר ב-finder-engine.js לפי id. */
   var EXPLOITS = [
     {
       id: 'cve-2026-43499-ghostlock', name: 'GhostLock', cve: 'CVE-2026-43499',
@@ -112,6 +114,42 @@
       result: 'de_thread()→switch_leader(): leader ישן עם sighand==NULL; posix_cpu_timer_del() משחרר k_itimer שעדיין מקושר ב-rbtree → UAF',
       req: ['פורט מלא לפי build (ה-PoC הציבורי הוא trigger בלבד)', 'temp root — reboot מנקה', 'נדרש CONFIG_MODULE_SIG_FORCE כבוי בשרשראות המלאות'],
       note: 'הוצג ב-5.7; תוקן mainline 920f893f735e (2026-07-29): 5.10.262, 5.15.213, 6.1.180, 6.6.147, 6.12.100, 6.18.41, 7.1.5, 7.2-rc3.'
+    },
+    {
+      id: 'cve-2026-43049-ffwheel', name: 'FFWheel', cve: 'CVE-2026-43049',
+      tag: 'HID / hidpp_probe UAF דרך /dev/uhid', category: 'kernel', registry: 'modern',
+      docs: DOCS + 'cve-2026-43049-ffwheel.md',
+      repo: 'https://github.com/JingMatrix/pixel-ksu-root',
+      result: 'sibling כוזב ב-/dev/uhid → UAF ב-hdev → KASLR + linear-map leak → fake pipe_buffer → patch cred + selinux_state → finit_module',
+      req: ['GKI / Pixel עם offsets ל-build', 'גישה ל-/dev/uhid מה-shell', 'RECIPE=ffwheel + TARGET מתאים'],
+      note: 'תוקן upstream f7a4c78bfeb3; backports ב-ACK 20130e92480a / 0e9b1ff406b1 (Bulletin 2026-09). מאומת על חומרה. באותו ריפו גם GhostLock (ברירת מחדל), Joyride (CVE-2026-93189, מועמד) ו-BadEpoll (CVE-2026-46242).'
+    },
+    {
+      id: 'sesame', name: 'Sesame', cve: 'CVE-2026-43499 + CVE-2026-98260',
+      tag: 'כלי-על: GhostLock + InfinityCore Timer + מחולל פרופילים', category: 'kernel', registry: 'modern',
+      docs: DOCS + 'sesame.md',
+      repo: 'https://github.com/Haoyu-UT/sesame-root',
+      result: 'בוחר בין GhostLock ל-InfinityCore Timer לפי הקרנל; מחולל פרופיל מה-kernel image; 77 פרופילים מובנים ל-38 דגמים',
+      req: ['קרנל 5.10 / 5.15 / 6.1 / 6.6 / 6.12', 'מנהל KernelSU-family (Samsung: diabl0w/KernelSU)', 'פרופיל לפי build — לא להעביר בין קרנלים'],
+      note: 'שיעורי הצלחה מדודים: select_stack 10/10 (14.7s), tcp_zerocopy 8/10, sigreturn 7/10 (5.6s). עקיפות OPPO SecureGuard, MediaTek MKP, Samsung KDP; vivo/iQOO ניסיוני; 5.4 = פרופילים ניסיוניים בלבד.'
+    },
+    {
+      id: 'shark-en', name: 'Shark-en', cve: 'CVE-2026-99491 + CVE-2026-98260',
+      tag: 'כלי-על: 99491 (WACOM) + 98260 (runner/Timer)', category: 'kernel', registry: 'modern',
+      docs: DOCS + 'shark-en.md',
+      repo: 'https://github.com/kpgc10kai/Shark-en',
+      result: 'one-tap: Stellar/Shizuku → אקספלויט → LKM של המנהל הנבחר (late-load)',
+      req: ['OnePlus / OPPO / realme', 'התאמה לפי uname -r מלא', 'אחד מ-7 מנהלי SU נתמכים'],
+      note: '2.6.4 · GPL-3.0. פרופילים לא stable: CPH2841 (6.12.69) reboot אקראי; V2502W (6.12.81) 25/28 ריצות. בקשות התקן חדשות סגורות (עדכונים רק ל-OnePlus 12/13/15/16 ו-Find X9 Ultra).'
+    },
+    {
+      id: 'oplus-multi-root', name: 'Oplus Multi Root', cve: 'CVE-2026-99491 + CVE-2026-98260',
+      tag: 'כלי-על עם ADB אלחוטי מובנה', category: 'kernel', registry: 'modern',
+      docs: DOCS + 'oplus-multi-root.md',
+      repo: 'https://github.com/touchscale/Oplus-Multi-Root',
+      result: 'מריץ 99491 או 98260 כ-shell (Shizuku או ADB אלחוטי פנימי) וטוען LKM של המנהל',
+      req: ['OPPO / OnePlus / realme', 'פרופיל לפי uname -r מלא', 'מנהל SU מותקן מראש'],
+      note: 'com.littlecodesauce.oplusroot · 2.52-multi. אחרי reboot עובר אוטומטית למסלול ה-CVE האחר הזמין; לוגים ב-Download/OplusRootLogs/. הפצה דרך mirrors — להשוות SHA-256.'
     },
     {
       id: 'unisoc-su', name: 'unisoc-su', cve: 'CVE-2025-31710',
@@ -223,7 +261,15 @@
 
     /* ===== UAR / CVE-2026-143204 (2) ===== */
     { name: 'xplicit-dev/RebirthRoot', shizuku: true, url: 'https://github.com/xplicit-dev/RebirthRoot', family: 'uar', mfr: ['nothing'], models: ['nothing phone 2', 'phone 2', 'pong', 'a065'], branches: ['5.10'], exact: ['5.10.252'], android: [16], verified: true, specific: true, note: 'Nothing Phone 2 (Pong, Android 16 / Nothing OS 4.1, 5.10.252) · UAR · דורש Shizuku · v1.1.', docs: DOCS + 'rebirthroot.md' },
-    { name: 'xplicit-dev/CVE-2026-143204-UAR-Android', url: 'https://github.com/xplicit-dev/CVE-2026-143204-UAR-Android', family: 'uar', mfr: ['*'], models: [], specific: false, nonRoot: true, note: 'תבנית פורטינג — kernel_params.h עם אפסים; לא רצה כמות שהיא.', docs: DOCS + 'rebirthroot.md' }
+    { name: 'xplicit-dev/CVE-2026-143204-UAR-Android', url: 'https://github.com/xplicit-dev/CVE-2026-143204-UAR-Android', family: 'uar', mfr: ['*'], models: [], specific: false, nonRoot: true, note: 'תבנית פורטינג — kernel_params.h עם אפסים; לא רצה כמות שהיא.', docs: DOCS + 'rebirthroot.md' },
+
+    /* ===== FFWheel / כלי-על ומאגדים (7) ===== */
+    { name: 'JingMatrix/pixel-ksu-root', url: 'https://github.com/JingMatrix/pixel-ksu-root', family: 'ffwheel', mfr: ['google'], models: ['pixel'], specific: true, note: 'Pixel · recipe ffwheel (CVE-2026-43049) לצד GhostLock (ברירת מחדל), Joyride (CVE-2026-93189) ו-BadEpoll (CVE-2026-46242) · build-specific.', docs: DOCS + 'cve-2026-43049-ffwheel.md' },
+    { name: 'Haoyu-UT/sesame-root', url: 'https://github.com/Haoyu-UT/sesame-root', family: 'super', mfr: ['*'], models: [], branches: ['5.10', '5.15', '6.1', '6.6', '6.12'], specific: false, note: 'Sesame · GhostLock + InfinityCore Timer + מחולל פרופילים · 77 פרופילים ל-38 דגמים · Samsung דורש diabl0w/KernelSU.', docs: DOCS + 'sesame.md' },
+    { name: 'kpgc10kai/Shark-en', url: 'https://github.com/kpgc10kai/Shark-en', family: 'super', mfr: ['oneplus', 'oppo', 'realme'], models: [], branches: ['5.15', '6.1', '6.6', '6.12', '6.18'], specific: false, note: 'Shark-en 2.6.4 · 99491 (WACOM) + 98260 (runner/Timer) · 7 מנהלי SU · פרופיל לפי uname -r מלא · CPH2841 / V2502W לא stable.', docs: DOCS + 'shark-en.md' },
+    { name: 'touchscale/Oplus-Multi-Root', url: 'https://github.com/touchscale/Oplus-Multi-Root', family: 'super', mfr: ['oneplus', 'oppo', 'realme'], models: [], specific: false, note: 'Oplus Multi Root 2.52-multi · 99491 + 98260 · Shizuku או ADB אלחוטי מובנה · ייצוא לוגים.', docs: DOCS + 'oplus-multi-root.md' },
+    { name: 'MVN123123123123123/chillets-laboratory', url: 'https://github.com/MVN123123123123123/chillets-laboratory', family: 'super', shizuku: true, mfr: ['samsung'], models: ['galaxy'], specific: false, note: "Chillet's Laboratory · TimerRoot fork (98260) · פרופילים מ-uname -r + page size · שרשרת Samsung DEFEX/KDP · auto-root ב-boot.", docs: DOCS + 'cve-2026-98260.md' },
+    { name: 'qq2070006042-create/yuehong-privilege-assistant', url: 'https://github.com/qq2070006042-create/yuehong-privilege-assistant', family: 'super', mfr: ['*'], models: [], specific: false, note: 'yuehong-privilege-assistant 1.7.4 (roro.stellar.yuehong) · מאגד: Stellar / DirtyFrag-vr / GhostLock / GhostKey (98260) / UHIDRoot (99491) / vivo wired.', docs: DOCS + 'cve-2026-98260.md' }
   ];
 
   root.FINDER_DATA = {

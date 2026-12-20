@@ -44,8 +44,8 @@
       </div>
 
       <div class="stats">
-        <div class="stat"><b>10</b><span>כלים מתועדים לעומק</span></div>
-        <div class="stat"><b>60+</b><span>פורטים ואפליקציות קהילתיות</span></div>
+        <div class="stat"><b>14</b><span>כלים מתועדים לעומק</span></div>
+        <div class="stat"><b>66</b><span>פורטים ואפליקציות קהילתיות</span></div>
         <div class="stat"><b>7</b><span>אקספלויטים היסטוריים</span></div>
         <div class="stat"><b>Android 17</b><span>ה-root הפומבי הראשון</span></div>
       </div>
@@ -286,6 +286,104 @@ make list-projects</div>
           <a class="more" href="https://github.com/unisocsu/nobootloader-root-toolkit/blob/main/docs/cve-2026-64560.md" target="_blank" rel="noopener">תיעוד מלא + מדריך שימוש ←</a>
         </article>
 
+        <!-- CVE-2026-43049 FFWheel -->
+        <article class="tool compact">
+          <div class="tool-head">
+            <h3>FFWheel — CVE-2026-43049</h3>
+            <div class="chips">
+              <span class="chip info">HID UAF</span>
+              <span class="chip ok">מאומת על חומרה</span>
+              <span class="chip warn">Pixel / GKI</span>
+            </div>
+          </div>
+          <p class="sub"><code>hidpp_probe()</code> דרך <code>/dev/uhid</code> · recipe ב-<code>pixel-ksu-root</code></p>
+          <p class="desc">
+            sibling כוזב ב-<code>/dev/uhid</code> משאיר reference ל-<code>hdev</code> שנהרס; UAF בדרייבר
+            <code>hid-logitech-hidpp</code> מוביל ל-KASLR + linear-map leak, fake <code>pipe_buffer</code>,
+            patch ל-<code>cred</code> ול-<code>selinux_state</code> ואז <code>finit_module</code>.
+          </p>
+          <div class="kv">
+            <div><b>תוקן</b><span><code>f7a4c78bfeb3</code> · backports <code>20130e92480a</code>, <code>0e9b1ff406b1</code></span></div>
+            <div><b>הרצה</b><span><code>make -C cves TARGET=… RECIPE=ffwheel</code> ואז <code>./pixel-ksu-root</code></span></div>
+            <div><b>שכנים בריפו</b><span>GhostLock (ברירת מחדל) · Joyride (CVE-2026-93189) · BadEpoll (CVE-2026-46242)</span></div>
+            <div><b>מקור</b><span>JingMatrix/pixel-ksu-root</span></div>
+          </div>
+          <a class="more" href="https://github.com/unisocsu/nobootloader-root-toolkit/blob/main/docs/cve-2026-43049-ffwheel.md" target="_blank" rel="noopener">תיעוד מלא + מדריך שימוש ←</a>
+        </article>
+
+        <!-- Sesame -->
+        <article class="tool compact">
+          <div class="tool-head">
+            <h3>Sesame — GhostLock + Timer</h3>
+            <div class="chips">
+              <span class="chip info">כלי-על</span>
+              <span class="chip ok">77 פרופילים</span>
+              <span class="chip warn">temp-root</span>
+            </div>
+          </div>
+          <p class="sub">CVE-2026-43499 + CVE-2026-98260 · קרנלים 5.10–6.12</p>
+          <p class="desc">
+            אפליקציה אחת שמריצה את GhostLock או את InfinityCore Timer לפי הקרנל, עם <strong>מחולל פרופילים</strong>
+            שבונה פרופיל מה-kernel image (boot.img / payload.bin / OTA). מסלולי page-free ומסלול 32-bit compat,
+            ועקיפות OPPO SecureGuard, MediaTek MKP ו-Samsung KDP.
+          </p>
+          <div class="kv">
+            <div><b>שיעורי הצלחה</b><span><code>select_stack</code> 10/10 (14.7s) · <code>tcp_zerocopy</code> 8/10 · <code>sigreturn</code> 7/10 (5.6s)</span></div>
+            <div><b>פרופילים</b><span>77 מובנים ל-38 דגמים · Qualcomm: <code>xbl_config.img</code>/<code>uefi.img</code> · MediaTek: <code>vendor_boot.img</code>/<code>dtbo.img</code></span></div>
+            <div><b>דרישה</b><span>Samsung: diabl0w/KernelSU · vivo/iQOO ניסיוני</span></div>
+            <div><b>מקור</b><span>Haoyu-UT/sesame-root</span></div>
+          </div>
+          <a class="more" href="https://github.com/unisocsu/nobootloader-root-toolkit/blob/main/docs/sesame.md" target="_blank" rel="noopener">תיעוד מלא + מדריך שימוש ←</a>
+        </article>
+
+        <!-- Shark-en -->
+        <article class="tool compact">
+          <div class="tool-head">
+            <h3>Shark-en</h3>
+            <div class="chips">
+              <span class="chip info">99491 + 98260</span>
+              <span class="chip ok">7 מנהלי SU</span>
+              <span class="chip bad">חלק מהפרופילים לא stable</span>
+            </div>
+          </div>
+          <p class="sub">CVE-2026-99491 (WACOM) + CVE-2026-98260 · OnePlus / OPPO / realme</p>
+          <p class="desc">
+            fork אנגלי של Shark (upstream הסיר את המקור ופרסם בינאריים בלבד). דרך Stellar או Shizuku מריץ את
+            האקספלויט, משיג הרשאות קרנל זמניות וטוען LKM של המנהל הנבחר. התאמה לפי <code>uname -r</code> מלא בלבד.
+          </p>
+          <div class="kv">
+            <div><b>גרסה</b><span>2.6.4 · GPL-3.0</span></div>
+            <div><b>אזהרות</b><span>CPH2841 (6.12.69) reboot אקראי · V2502W (6.12.81) 25/28 ריצות</span></div>
+            <div><b>מגבלה</b><span>בקשות התקן חדשות סגורות · פרופיל פר-build</span></div>
+            <div><b>מקור</b><span>kpgc10kai/Shark-en</span></div>
+          </div>
+          <a class="more" href="https://github.com/unisocsu/nobootloader-root-toolkit/blob/main/docs/shark-en.md" target="_blank" rel="noopener">תיעוד מלא + מדריך שימוש ←</a>
+        </article>
+
+        <!-- Oplus Multi Root -->
+        <article class="tool compact">
+          <div class="tool-head">
+            <h3>Oplus Multi Root</h3>
+            <div class="chips">
+              <span class="chip info">99491 + 98260</span>
+              <span class="chip ok">ללא Shizuku</span>
+              <span class="chip warn">OPPO / OnePlus / realme</span>
+            </div>
+          </div>
+          <p class="sub"><code>com.littlecodesauce.oplusroot</code> · v2.52-multi</p>
+          <p class="desc">
+            APK שמריץ את שרשראות 99491 או 98260 כ-<code>shell</code> — דרך Shizuku או ADB אלחוטי מובנה
+            (mDNS + קוד התאמה) — וטוען LKM של המנהל. אחרי reboot האפליקציה עוברת אוטומטית למסלול ה-CVE האחר.
+          </p>
+          <div class="kv">
+            <div><b>מנהלים</b><span>KernelSU · KernelSU Next · BakaSU · SukiSU Ultra · YukiSU · SukiSU Nova · FinaSU</span></div>
+            <div><b>לוגים</b><span><code>Download/OplusRootLogs/oplus-root-&lt;time&gt;.txt</code></span></div>
+            <div><b>מגבלה</b><span>פר-build · הפצה דרך mirrors · temp-root</span></div>
+            <div><b>מקור</b><span>touchscale/Oplus-Multi-Root</span></div>
+          </div>
+          <a class="more" href="https://github.com/unisocsu/nobootloader-root-toolkit/blob/main/docs/oplus-multi-root.md" target="_blank" rel="noopener">תיעוד מלא + מדריך שימוש ←</a>
+        </article>
+
       </div>
 
       <div class="subhead">
@@ -416,6 +514,7 @@ make list-projects</div>
             <tr><td><b>CVE-2026-64560</b></td><td>POSIX CPU timer — non-leader exec race</td><td>5.10.262 · 5.15.213 · 6.1.180 · 6.6.147 · 6.12.100 · 6.18.41 · 7.1.5 · 7.2-rc3</td></tr>
             <tr><td><b>RebirthRoot</b> (CVE-2026-143204)</td><td>UAF ב-TCP (Use-After-Rebirth)</td><td>commit <code>8cc3aef0cb19</code></td></tr>
             <tr><td><b>Bad Epoll</b> (CVE-2026-46242)</td><td>UAF ב-<code>eventpoll</code></td><td>6.18.33 · 7.0.10 · 7.1-rc1+ (אין exploit ציבורי)</td></tr>
+            <tr><td><b>FFWheel</b> (CVE-2026-43049)</td><td>HID UAF ב-<code>hidpp_probe()</code> דרך uhid</td><td>upstream <code>f7a4c78bfeb3</code>; ACK backports <code>20130e92480a</code> · <code>0e9b1ff406b1</code> (Bulletin 2026-09)</td></tr>
           </tbody>
         </table>
       </div>
@@ -576,6 +675,19 @@ adb shell getprop ro.product.device</div>
       </div>
 
       <div class="subhead">
+        <h3>כלי-על ומאגדים</h3>
+        <span>43499 · 98260 · 99491 — כלים שמחברים כמה מסלולים</span>
+      </div>
+      <div class="ports">
+        <a class="port" href="https://github.com/JingMatrix/pixel-ksu-root" target="_blank" rel="noopener"><b>FFWheel / pixel-ksu-root</b><span>Pixel · CVE-2026-43049 (hidpp_probe) · recipe ffwheel · מאומת על חומרה</span></a>
+        <a class="port" href="https://github.com/Haoyu-UT/sesame-root" target="_blank" rel="noopener"><b>Sesame</b><span>GhostLock + InfinityCore Timer · 77 פרופילים / 38 דגמים · מחולל פרופילים</span></a>
+        <a class="port" href="https://github.com/kpgc10kai/Shark-en" target="_blank" rel="noopener"><b>Shark-en</b><span>99491 + 98260 · OnePlus / OPPO / realme · 7 מנהלי SU · 2.6.4</span></a>
+        <a class="port" href="https://github.com/touchscale/Oplus-Multi-Root" target="_blank" rel="noopener"><b>Oplus Multi Root</b><span>99491 + 98260 · Shizuku או ADB אלחוטי מובנה · v2.52-multi</span></a>
+        <a class="port" href="https://github.com/MVN123123123123123/chillets-laboratory" target="_blank" rel="noopener"><b>Chillet's Laboratory</b><span>TimerRoot fork (98260) · Samsung DEFEX/KDP · auto-root ב-boot</span></a>
+        <a class="port" href="https://github.com/qq2070006042-create/yuehong-privilege-assistant" target="_blank" rel="noopener"><b>yuehong-privilege-assistant</b><span>מאגד: Stellar / DirtyFrag-vr / GhostLock / GhostKey / UHIDRoot · v1.7.4</span></a>
+      </div>
+
+      <div class="subhead">
         <h3>פורטים קהילתיים ל-GhostLock</h3>
         <span>CVE-2026-43499 · 12 פרויקטים נבחרים</span>
       </div>
@@ -698,7 +810,7 @@ adb shell getprop ro.product.device</div>
         <div>
           <strong>פורטים לא רשמיים.</strong> לא כולם מאומתים — חלקם מסומנים unverified/experimental בריפו המקור.
           העדף מקורות עם הוכחות root וקהילה פעילה, ובדוק את גרסת ה-<code>uname -r</code> המדויקת.
-          הרשימה המלאה (60+) עם הערות נמצאת ב-<a href="https://github.com/unisocsu/nobootloader-root-toolkit/blob/main/TOOLS.md" target="_blank" rel="noopener">TOOLS.md ↗</a>.
+          הרשימה המלאה (66) עם הערות נמצאת ב-<a href="https://github.com/unisocsu/nobootloader-root-toolkit/blob/main/TOOLS.md" target="_blank" rel="noopener">TOOLS.md ↗</a>.
         </div>
       </div>
     </div>

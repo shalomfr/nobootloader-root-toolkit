@@ -7,7 +7,7 @@
 - 💻 **ריפו:** https://github.com/unisocsu/nobootloader-root-toolkit
 
 > **סטטוס הפרויקט:** עבודה בתהליך. הרשימה נבנית בהדרגה; כל ערך מתועד בקובץ נפרד עם מקור, תנאי תאימות ומדריך שימוש.
-> **עודכן 2026-12-20:** נוספו DirtyFrag/DFRoot, DirtyWrap/DWRoot, RebirthRoot (UAR), CVE-2026-98260, CVE-2026-99491 (+98499), CVE-2026-64560, MiTV4 Utgard LPE, מדור [מחקרים וכלים מוגבלים](docs/research-and-limited.md) ו-[מנוע ההתאמה](https://unisocsu.github.io/nobootloader-root-toolkit/finder.html).
+> **עודכן 2026-12-20:** נוספו DirtyFrag/DFRoot, DirtyWrap/DWRoot, RebirthRoot (UAR), CVE-2026-98260, CVE-2026-99491 (+98499), CVE-2026-64560, CVE-2026-43049 (FFWheel), כלי-העל Sesame / Shark-en / Oplus Multi Root, MiTV4 Utgard LPE, מדור [מחקרים וכלים מוגבלים](docs/research-and-limited.md) ו-[מנוע ההתאמה](https://unisocsu.github.io/nobootloader-root-toolkit/finder.html).
 
 ---
 
@@ -49,10 +49,14 @@
 | 8 | **CVE-2026-99491 (+ CVE-2026-98499)** | UAF ב-wacom HID דרך `/dev/uhid` | GKI 5.15–6.18, התאמה לפי build | מאומת על OnePlus 16 / iQOO 15 / Redmi K70 | [docs/cve-2026-99491.md](docs/cve-2026-99491.md) |
 | 9 | **CVE-2026-64560** | UAF ב-POSIX CPU timers — non-leader `exec()` race | Linux 5.7+ עד תיקוני 2026-08 | PoC trigger ציבורי + פורטים קהילתיים | [docs/cve-2026-64560.md](docs/cve-2026-64560.md) |
 | 10 | **MiTV4 / Amlogic Utgard LPE** (ללא CVE) | GPU DMA write (Mali-400) | Xiaomi MiTV4, Android 6.0.1, Linux 3.14.29 | מאומת על חומרה; מתקין `su` ב-`/system` | [docs/mitv4-utgard-lpe.md](docs/mitv4-utgard-lpe.md) |
+| 11 | **FFWheel (CVE-2026-43049)** | UAF ב-HID (`hidpp_probe`) דרך `/dev/uhid` | GKI Pixel, התאמה לפי build | מאומת על חומרה; recipe ב-`pixel-ksu-root` | [docs/cve-2026-43049-ffwheel.md](docs/cve-2026-43049-ffwheel.md) |
+| 12 | **Sesame** | כלי-על: GhostLock (43499) + InfinityCore Timer (98260) | קרנלים 5.10–6.12; 77 פרופילים / 38 דגמים | מחולל פרופילים + מסלולי page-free | [docs/sesame.md](docs/sesame.md) |
+| 13 | **Shark-en** | כלי-על: 99491 (WACOM) + 98260 (runner/Timer) | OnePlus / OPPO / realme לפי `uname -r` | 2.6.4; 7 מנהלי SU | [docs/shark-en.md](docs/shark-en.md) |
+| 14 | **Oplus Multi Root** | כלי-על: 99491 + 98260 | OPPO / OnePlus / realme | Shizuku או ADB אלחוטי מובנה | [docs/oplus-multi-root.md](docs/oplus-multi-root.md) |
 
-בנוסף ב-[TOOLS.md](TOOLS.md): טבלאות תאימות וגרסאות מתוקנות, **60+ פורטים ואפליקציות קהילתיות** (DirtyFrag, 98260, 99491, 64560, Adreno, GhostLock), **7 אקספלויטים היסטוריים** (Towelroot, Dirty COW, Dirty Pipe, CVE-2019-2215 ועוד) ומדור [מחקרים וכלים מוגבלים](docs/research-and-limited.md) — Bad Epoll (CVE-2026-46242), Adreno KGSL (CVE-2025-21479), CVE-2026-49881, Zygote (CVE-2024-31317), Magica, CVE-2026-21385, UAR variant (CVE-2026-143466) ועוד.
+בנוסף ב-[TOOLS.md](TOOLS.md): טבלאות תאימות וגרסאות מתוקנות, **פורטים ואפליקציות קהילתיות** (DirtyFrag, 98260, 99491, 64560, Adreno, GhostLock וכלי-העל Sesame / Shark-en / Oplus Multi Root / Chillet's Laboratory / yuehong), **7 אקספלויטים היסטוריים** (Towelroot, Dirty COW, Dirty Pipe, CVE-2019-2215 ועוד) ומדור [מחקרים וכלים מוגבלים](docs/research-and-limited.md) — Bad Epoll (CVE-2026-46242), Adreno KGSL (CVE-2025-21479), CVE-2026-49881, Zygote (CVE-2024-31317), Magica, CVE-2026-21385, UAR variant (CVE-2026-143466) ועוד.
 
-ה-dataset של מנוע ההתאמה כולל 66 רשומות פורטים/כלים/מחקרים נלווים (60 כרטיסי הפורטים באתר בתוספת פורטים מתוך TOOLS.md), 10 כלים מתועדים ו-10 מחקרים.
+ה-dataset של מנוע ההתאמה כולל 72 רשומות פורטים/כלים/מחקרים נלווים (66 כרטיסי הפורטים באתר בתוספת פורטים מתוך TOOLS.md), 14 כלים מתועדים ו-10 מחקרים.
 
 ---
 
@@ -65,7 +69,7 @@
 **מה מקבלים:**
 
 - **פורטים ואפליקציות מותאמים** — קודם כל פורטים שה-dגם/שם הקוד שהוזנו מופיע בהם, ואחר כך התאמות לפי יצרן, ענף קרנל וכלים כלליים. כל כרטיס מציג למה הוא הותאם, הערה מתועדת וקישור לתיעוד.
-- **אקספלויטים מתועדים** — לכל אחד מ-10 הכלים המתועדים סטטוס: *כנראה פגיע*, *דורש בדיקה / תלוי build*, *תוקן*, *לא ידוע — חסר מידע* או *לא רלוונטי*, עם הסבר, תנאי סף וקישורים.
+- **אקספלויטים מתועדים** — לכל אחד מ-14 הכלים המתועדים סטטוס: *כנראה פגיע*, *דורש בדיקה / תלוי build*, *תוקן*, *לא ידוע — חסר מידע* או *לא רלוונטי*, עם הסבר, תנאי סף וקישורים.
 - **מחקרים וכלים מוגבלים** — התאמה לפי צ'יפסט / SPL / Android (Adreno, Bad Epoll, TLPE, Zygote, Magica ועוד).
 - **אקספלויטים היסטוריים** — התאמה בסיסית לקרנל/Android ישנים.
 
@@ -87,7 +91,7 @@
 └── docs/
     ├── index.html                     ← אתר GitHub Pages
     ├── finder.html                    ← מנוע התאמה (דף נפרד)
-    ├── finder-data.js                 ← dataset המנוע (10 כלים, 66 פורטים/כלים, 10 מחקרים)
+    ├── finder-data.js                 ← dataset המנוע (14 כלים, 72 פורטים/כלים, 10 מחקרים)
     ├── finder-engine.js               ← לוגיקת ההתאמה (טהורה, ללא DOM)
     ├── finder-ui.js                   ← שכבת UI/טופס/קישור ישיר
     ├── style.css
@@ -101,6 +105,10 @@
     ├── cve-2026-98260.md
     ├── cve-2026-99491.md              ← CVE-2026-99491 + CVE-2026-98499
     ├── cve-2026-64560.md
+    ├── cve-2026-43049-ffwheel.md      ← CVE-2026-43049 (FFWheel / hidpp_probe)
+    ├── sesame.md                      ← Sesame (43499 + 98260 + מחולל פרופילים)
+    ├── shark-en.md                    ← Shark-en (99491 + 98260)
+    ├── oplus-multi-root.md            ← Oplus Multi Root (99491 + 98260)
     ├── mitv4-utgard-lpe.md
     └── research-and-limited.md        ← Bad Epoll, Adreno, TLPE, Zygote, Magica ועוד
 ```
@@ -133,4 +141,5 @@
 - [Yunnijian/CVE-2026-99491](https://github.com/Yunnijian/CVE-2026-99491) · [woshigenm/CVE-2026-99491](https://github.com/woshigenm/CVE-2026-99491) · [aapplle/uhidroot](https://github.com/aapplle/uhidroot)
 - [villager1314/CVE-2026-64560-Analysis](https://github.com/villager1314/CVE-2026-64560-Analysis) · [Feng1586/CVE-2026-64560-public](https://github.com/Feng1586/CVE-2026-64560-public)
 - [Yeuoly/mitv4-utgard-lpe](https://github.com/Yeuoly/mitv4-utgard-lpe) · [lr-m/RIPMaliUtgard](https://github.com/lr-m/RIPMaliUtgard)
+- [JingMatrix/pixel-ksu-root](https://github.com/JingMatrix/pixel-ksu-root) · [Haoyu-UT/sesame-root](https://github.com/Haoyu-UT/sesame-root) · [kpgc10kai/Shark-en](https://github.com/kpgc10kai/Shark-en) · [touchscale/Oplus-Multi-Root](https://github.com/touchscale/Oplus-Multi-Root)
 - [fynks/awesome-temporary-root](https://github.com/fynks/awesome-temporary-root)

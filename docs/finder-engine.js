@@ -87,7 +87,7 @@
     return '';
   }
 
-  /* ---------- 10 הכלים המתועדים ---------- */
+  /* ---------- 14 הכלים המתועדים ---------- */
   var KMI_BRANCHES = ['5.10', '5.15', '6.1', '6.6', '6.12', '6.18'];
 
   function matchGhostLock(d) {
@@ -184,6 +184,61 @@
     return { status: 'unknown', reason: 'אין גרסה מתוקנת מוצהרת לענף ' + k.branch + ' (התיקונים המתועדים: 5.10.262, 5.15.213, 6.1.180, 6.6.147, 6.12.100, 6.18.41, 7.1.5, 7.2-rc3; mainline 920f893f735e). הטווח הפגיע הוא 5.7 ומעלה — ייתכן שפגיע.' + splNote };
   }
 
+  function matchFFWheel(d) {
+    var k = d.kernel;
+    if (!k) return { status: 'unknown', reason: 'CVE-2026-43049 תלוי build (offsets, קונפיג HID, נוכחות hid-logitech-hidpp). תוקן ב-f7a4c78bfeb3 עם backports 20130e92480a / 0e9b1ff406b1 (Bulletin 2026-09) — הזן קרנל ו-SPL.' };
+    var spl = d.spl && splGte(d.spl, 2026, 9, 1);
+    if (spl && KMI_BRANCHES.indexOf(k.branch) >= 0) {
+      return { status: 'patched', reason: 'SPL ' + d.spl.raw + ' ≥ 2026-09-01 — אם ה-build מכיל את ה-backports של CVE-2026-43049 (20130e92480a / 0e9b1ff406b1), הוא מתוקן. המסלול המתועד מאומת על חומרה רק ב-Pixel; בכל מקרה נדרשים offsets ל-build.' };
+    }
+    if (KMI_BRANCHES.indexOf(k.branch) >= 0) {
+      var splNote = d.spl && !spl ? ' SPL ' + d.spl.raw + ' < 2026-09-01 — סביר שחסר את ה-backports.' : '';
+      return { status: 'check', reason: 'ענף ' + k.branch + ': FFWheel (hidpp_probe UAF דרך /dev/uhid) מאומת על חומרה ב-Pixel דרך recipe ffwheel של pixel-ksu-root. תוקן upstream f7a4c78bfeb3, backports 20130e92480a / 0e9b1ff406b1 (Bulletin 2026-09).' + splNote + ' נדרשים offsets/build מדויקים, גישה ל-/dev/uhid מה-shell והגדרת RECIPE/TARGET.' };
+    }
+    return { status: 'unknown', reason: 'אין מידע מתועד לענף ' + k.branch + ' (המסלול המתועד הוא GKI/Pixel). התיקון: f7a4c78bfeb3, backports 20130e92480a / 0e9b1ff406b1.' + (d.spl ? ' SPL ' + d.spl.raw + '.' : '') };
+  }
+
+  /* כלי-על: מפנה לשני ה-CVE-ים שמתחתם ומסמן לפי התאמת ענף/יצרן */
+  function matchSuperTool(d) {
+    var k = d.kernel;
+    if (!k) return { status: 'unknown', reason: 'כלי-על (9826043499/99491/98260) תלוי build ופרופיל לפי uname -r — הזן קרנל.' };
+    if (KMI_BRANCHES.indexOf(k.branch) >= 0) {
+      return { status: 'check', reason: 'ענף ' + k.branch + ': הכלי בוחר מסלול CVE לפי הקרנל/פרופיל, אך ההתאמה היא לפי uname -r מלא ולפי build — ענף בלבד אינו מספיק. בדוק את הפרופיל המדויק בכלי לפני הרצה; root זמני עד reboot.' };
+    }
+    return { status: 'unknown', reason: 'אין מידע מתועד לענף ' + k.branch + ' בכלי-העל (הטווחים המתועדים: 5.10–6.12 לכל היותר, לפי build).' };
+  }
+
+  function matchSesame(d) {
+    var k = d.kernel;
+    if (!k) return { status: 'unknown', reason: 'Sesame מריץ GhostLock (43499) או InfinityCore Timer (98260) לפי הקרנל; 77 פרופילים ל-38 דגמים בקרנלים 5.10–6.12. הזן קרנל.' };
+    if (k.branch === '5.4') {
+      return { status: 'unknown', reason: 'קרנל 5.4: קיימים רק פרופילים ניסיוניים מובנים ל-Xiaomi 11 / 11 Pro, ומחולל הפרופילים לא תומך ב-5.4. אין נתוני הצלחה מתועדים.' };
+    }
+    if (['5.10', '5.15', '6.1', '6.6', '6.12'].indexOf(k.branch) >= 0) {
+      var sam = d.manufacturer === 'samsung' ? ' ב-Samsung חובה מנהל diabl0w/KernelSU.' : '';
+      return { status: 'check', reason: 'ענף ' + k.branch + ' נתמך: הכלי בוחר בין GhostLock ל-InfinityCore Timer ובונה פרופיל מה-kernel image (Qualcomm: xbl_config/uefi; MediaTek: vendor_boot/dtbo). שיעורי הצלחה מדודים משתנים לפי מסלול (select_stack 10/10, tcp_zerocopy 8/10, sigreturn 7/10).' + sam + ' צריך פרופיל ל-build המדויק — אין להעביר פרופיל בין קרנלים.' };
+    }
+    return { status: 'unknown', reason: 'אין מידע מתועד לענף ' + k.branch + ' ב-Sesame (הטווח: 5.10–6.12; 5.4 ניסיוני בלבד).' };
+  }
+
+  function matchSharkEn(d) {
+    var mfr = d.manufacturer;
+    if (mfr && ['oneplus', 'oppo', 'realme'].indexOf(mfr) < 0) {
+      return { status: 'na', reason: 'Shark-en מתועד ל-OnePlus / OPPO / realme בלבד (התאמה לפי uname -r מלא).' };
+    }
+    if (!d.kernel) return { status: 'unknown', reason: 'Shark-en מתאים פרופיל לפי uname -r מלא (99491 WACOM או 98260 runner/Timer) — הזן קרנל.' };
+    return { status: 'check', reason: 'OnePlus / OPPO / realme: מסלול 99491 או 98260 לפי ה-uname -r המלא; דרוש Stellar או Shizuku ואחד מ-7 מנהלי SU. קרנל שלא נכלל לא ירוץ. זהירות: CPH2841 (6.12.69) — reboot אקראי; V2502W (6.12.81) — 25/28 ריצות.' };
+  }
+
+  function matchOplusMultiRoot(d) {
+    var mfr = d.manufacturer;
+    if (mfr && ['oneplus', 'oppo', 'realme'].indexOf(mfr) < 0) {
+      return { status: 'na', reason: 'Oplus Multi Root מתועד ל-OPPO / OnePlus / realme בלבד.' };
+    }
+    if (!d.kernel) return { status: 'unknown', reason: 'Oplus Multi Root מתאים פרופיל לפי uname -r מלא (99491 או 98260) — הזן קרנל.' };
+    return { status: 'check', reason: 'OPPO / OnePlus / realme: מריץ 99491 או 98260 כ-shell דרך Shizuku או ADB אלחוטי מובנה, ואז טוען LKM של המנהל. ההתאמה לפי uname -r מלא; אחרי reboot עובר אוטומטית למסלול האחר. root זמני.' };
+  }
+
   function matchUnisocSu(d) {
     var isUnisoc = d.manufacturer === 'unisoc' || d.chipset === 'unisoc' || (d.chipset === 'spreadtrum');
     if (!isUnisoc) {
@@ -229,6 +284,10 @@
     'cve-2026-98260': match98260,
     'cve-2026-99491': match99491,
     'cve-2026-64560': match64560,
+    'cve-2026-43049-ffwheel': matchFFWheel,
+    'sesame': matchSesame,
+    'shark-en': matchSharkEn,
+    'oplus-multi-root': matchOplusMultiRoot,
     'unisoc-su': matchUnisocSu,
     'mtk-su': matchMtkSu,
     'mitv4-utgard-lpe': matchUtgard
