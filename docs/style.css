@@ -55,7 +55,7 @@ a:hover { text-decoration: underline; }
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 1rem;
+  gap: .75rem;
   padding: .85rem 0;
 }
 .brand {
@@ -70,12 +70,12 @@ a:hover { text-decoration: underline; }
 .site-header nav {
   display: flex;
   align-items: center;
-  gap: 1.2rem;
+  gap: .9rem;
   flex-wrap: wrap;
 }
 .site-header nav a {
   color: var(--muted);
-  font-size: .93rem;
+  font-size: .9rem;
   font-weight: 600;
 }
 .site-header nav a:hover { color: var(--text); text-decoration: none; }
