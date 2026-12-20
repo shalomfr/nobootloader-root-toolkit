@@ -1,162 +1,607 @@
-"""Root Toolkit desktop prototype.
+"""Root Toolkit desktop companion (v0.2).
 
-This first version performs read-only ADB inspection only.
-It does not unlock, root, flash, or modify connected devices.
+Read-only ADB diagnostics for Android devices you own or are authorized to
+service. This build does not unlock, root, flash, or write to any device.
+It collects public build properties, parses the kernel, exports a JSON report,
+and hands the metadata to the repository's Finder:
+
+    https://unisocsu.github.io/nobootloader-root-toolkit/finder.html
+
+Usage:
+    python main.py                 # PySide6 GUI (default)
+    python main.py --cli           # print a JSON report
+    python main.py --cli --finder  # print the matching Finder URL
 """
 from __future__ import annotations
 
+import argparse
 import json
+import re
 import shutil
 import subprocess
 import sys
+import webbrowser
 from datetime import datetime, timezone
 from pathlib import Path
+from urllib.parse import urlencode
 
-from PySide6.QtWidgets import (
-    QApplication, QFileDialog, QLabel, QMainWindow, QMessageBox,
-    QPushButton, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget,
+APP_NAME = "Root Toolkit"
+VERSION = "0.2.0"
+SCHEMA = 1
+FINDER_BASE = "https://unisocsu.github.io/nobootloader-root-toolkit/finder.html"
+
+# KMI labels documented in docs/finder-data.js. Used for display only.
+KMI_HINT = {
+    "5.10": "android12-5.10 / android13-5.10",
+    "5.15": "android13-5.15 / android14-5.15",
+    "6.1": "android14-6.1",
+    "6.6": "android15-6.6",
+    "6.12": "android16-6.12",
+    "6.18": "android17-6.18",
+}
+
+MANUFACTURERS = {
+    "samsung": "samsung",
+    "google": "google",
+    "xiaomi": "xiaomi",
+    "redmi": "xiaomi",
+    "poco": "xiaomi",
+    "oneplus": "oneplus",
+    "oppo": "oppo",
+    "realme": "realme",
+    "vivo": "vivo",
+    "iqoo": "vivo",
+    "honor": "honor",
+    "nothing": "nothing",
+    "lenovo": "lenovo",
+    "motorola": "motorola",
+    "sony": "sony",
+    "amazon": "amazon",
+    "tcl": "tcl",
+    "meta": "meta",
+}
+
+CHIPSET_BY_SOC = {
+    "qualcomm": "snapdragon",
+    "mediatek": "mediatek",
+    "samsung": "exynos",
+    "google": "tensor",
+    "unisoc": "unisoc",
+    "spreadtrum": "unisoc",
+    "amlogic": "amlogic",
+    "hisilicon": "kirin",
+}
+
+CHIPSET_BY_PLATFORM = (
+    ("tensor", "tensor"),
+    ("exynos", "exynos"),
+    ("s905", "amlogic"),
+    ("ums", "unisoc"),
+    ("sc98", "unisoc"),
+    ("mt", "mediatek"),
+    ("sm", "snapdragon"),
+    ("msm", "snapdragon"),
+    ("sdm", "snapdragon"),
+    ("kirin", "kirin"),
 )
 
 
+# --------------------------------------------------------------------------
+# ADB helpers (read-only)
+# --------------------------------------------------------------------------
 def adb_path() -> str | None:
     return shutil.which("adb")
 
 
-def run_adb(*args: str, timeout: int = 12) -> str:
+def run_adb(*args: str, timeout: int = 15) -> str:
     binary = adb_path()
     if not binary:
-        raise RuntimeError("ADB was not found. Install Android Platform Tools and add adb to PATH.")
+        raise RuntimeError(
+            "ADB was not found. Install Android Platform Tools and add adb to PATH."
+        )
     result = subprocess.run(
-        [binary, *args], capture_output=True, text=True,
-        encoding="utf-8", errors="replace", timeout=timeout, check=False,
+        [binary, *args],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        timeout=timeout,
+        check=False,
     )
     if result.returncode != 0:
-        detail = result.stderr.strip() or result.stdout.strip() or f"adb exited with {result.returncode}"
+        detail = (
+            result.stderr.strip()
+            or result.stdout.strip()
+            or f"adb exited with {result.returncode}"
+        )
         raise RuntimeError(detail)
-    return result.stdout.strip()
+    return result.stdout
 
 
-def connected_devices() -> list[str]:
-    output = run_adb("devices")
-    return [
-        line.split()[0]
-        for line in output.splitlines()[1:]
-        if line.strip() and len(line.split()) >= 2 and line.split()[1] == "device"
-    ]
+def list_devices() -> list[dict[str, str]]:
+    """Return authorized devices from `adb devices -l`.
+
+    Each item has serial, state, model, product and device (when advertised).
+    """
+    output = run_adb("devices", "-l")
+    devices: list[dict[str, str]] = []
+    for line in output.splitlines()[1:]:
+        parts = line.split()
+        if len(parts) < 2 or parts[1] != "device":
+            continue
+        entry = {"serial": parts[0], "state": "device", "model": "", "product": "", "device": ""}
+        for token in parts[2:]:
+            key, _, value = token.partition(":")
+            if key in ("model", "product", "device") and value:
+                entry[key] = value.replace("_", " ")
+        devices.append(entry)
+    return devices
 
 
-def collect_properties(serial: str) -> dict[str, str]:
-    keys = {
-        "manufacturer": "ro.product.manufacturer",
-        "model": "ro.product.model",
-        "device": "ro.product.device",
-        "android_release": "ro.build.version.release",
-        "sdk": "ro.build.version.sdk",
-        "build_fingerprint": "ro.build.fingerprint",
-        "abi": "ro.product.cpu.abi",
-        "kernel": "os.version",
+def adb_version() -> str:
+    try:
+        output = run_adb("version")
+    except RuntimeError:
+        return ""
+    for line in output.splitlines():
+        if line.startswith("Android Debug Bridge"):
+            return line.replace("Android Debug Bridge", "adb").strip()
+    return output.strip().splitlines()[0] if output.strip() else ""
+
+
+def get_properties(serial: str) -> dict[str, str]:
+    """Read all system properties in one shell round-trip."""
+    output = run_adb("-s", serial, "shell", "getprop")
+    return parse_getprop(output)
+
+
+# --------------------------------------------------------------------------
+# Pure parsing / formatting helpers (unit-tested, no ADB required)
+# --------------------------------------------------------------------------
+_PROP_RE = re.compile(r"^\[(?P<key>[^\]]+)\]:\s*\[(?P<value>.*)\]\s*$")
+_KERNEL_RE = re.compile(r"^(?P<major>\d+)\.(?P<minor>\d+)\.(?P<patch>\d+)(?:-rc(?P<rc>\d+))?")
+
+
+def parse_getprop(output: str) -> dict[str, str]:
+    props: dict[str, str] = {}
+    for line in output.splitlines():
+        match = _PROP_RE.match(line.strip())
+        if match:
+            props[match.group("key")] = match.group("value")
+    return props
+
+
+def parse_kernel(raw: str) -> dict[str, object]:
+    """Parse `uname -r` into a stable structure without guessing."""
+    text = (raw or "").strip()
+    match = _KERNEL_RE.match(text)
+    if not match:
+        return {"raw": text, "version": "", "branch": "", "rc": None, "kmi": ""}
+    branch = f"{match.group('major')}.{match.group('minor')}"
+    version = f"{branch}.{match.group('patch')}"
+    rc = int(match.group("rc")) if match.group("rc") else None
+    return {
+        "raw": text,
+        "version": version,
+        "branch": branch,
+        "rc": rc,
+        "kmi": KMI_HINT.get(branch, ""),
     }
-    report: dict[str, str] = {"serial": serial}
-    for label, prop in keys.items():
-        report[label] = run_adb("-s", serial, "shell", "getprop", prop)
-    report["collected_at"] = datetime.now(timezone.utc).isoformat()
+
+
+def normalize_manufacturer(value: str) -> str:
+    return MANUFACTURERS.get((value or "").strip().lower(), "")
+
+
+def infer_chipset(soc_manufacturer: str, platform: str) -> str:
+    """Best-effort mapping to the Finder's chipset values.
+
+    Returns an empty string when the evidence is ambiguous; the Finder will
+    then simply omit the chipset instead of receiving a guess.
+    """
+    soc = (soc_manufacturer or "").strip().lower()
+    if soc in CHIPSET_BY_SOC:
+        return CHIPSET_BY_SOC[soc]
+    board = (platform or "").strip().lower()
+    if board:
+        for prefix, chipset in CHIPSET_BY_PLATFORM:
+            if board.startswith(prefix):
+                return chipset
+    return ""
+
+
+def _first(props: dict[str, str], *keys: str) -> str:
+    for key in keys:
+        value = props.get(key, "").strip()
+        if value:
+            return value
+    return ""
+
+
+def build_report(
+    serial: str,
+    props: dict[str, str],
+    kernel_raw: str,
+    adb: str = "",
+) -> dict[str, object]:
+    """Build the diagnostic report from already-collected inputs."""
+    manufacturer_raw = _first(props, "ro.product.manufacturer", "ro.product.vendor.manufacturer")
+    model = _first(props, "ro.product.model", "ro.product.vendor.model")
+    codename = _first(props, "ro.product.device", "ro.product.vendor.device")
+    release = _first(props, "ro.build.version.release")
+    android_major = release.split(".")[0] if release[:1].isdigit() else ""
+    kernel = parse_kernel(kernel_raw)
+    security_patch = _first(
+        props, "ro.build.version.security_patch", "ro.vendor.build.security_patch"
+    )
+    platform = _first(props, "ro.board.platform", "ro.hardware", "ro.boot.hardware")
+    chipset = infer_chipset(_first(props, "ro.soc.manufacturer"), platform)
+
+    return {
+        "schema": SCHEMA,
+        "tool": {"name": APP_NAME, "version": VERSION},
+        "read_only": True,
+        "serial": serial,
+        "collected_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "adb": adb,
+        "device": {
+            "manufacturer_raw": manufacturer_raw,
+            "manufacturer": normalize_manufacturer(manufacturer_raw),
+            "brand": _first(props, "ro.product.brand"),
+            "model": model,
+            "device": codename,
+            "product": _first(props, "ro.product.name"),
+            "board": _first(props, "ro.product.board"),
+            "soc_manufacturer": _first(props, "ro.soc.manufacturer"),
+            "soc_model": _first(props, "ro.soc.model"),
+            "platform": platform,
+            "chipset": chipset,
+            "abi": _first(props, "ro.product.cpu.abi"),
+            "abis": _first(props, "ro.product.cpu.abilist"),
+        },
+        "android": {
+            "release": release,
+            "major": android_major,
+            "sdk": _first(props, "ro.build.version.sdk"),
+            "security_patch": security_patch,
+            "build_id": _first(props, "ro.build.id"),
+            "incremental": _first(props, "ro.build.version.incremental"),
+            "fingerprint": _first(props, "ro.build.fingerprint"),
+        },
+        "kernel": kernel,
+    }
+
+
+def _finder_model(report: dict[str, object]) -> str:
+    device = report.get("device", {})
+    if not isinstance(device, dict):
+        return ""
+    model = str(device.get("model") or "").strip()
+    codename = str(device.get("device") or "").strip()
+    if codename and codename.lower() not in model.lower():
+        return f"{model} {codename}".strip()
+    return model
+
+
+def build_finder_url(report: dict[str, object], base: str = FINDER_BASE) -> str:
+    """Build a Finder deep link from a report.
+
+    Only documented, non-empty fields are sent; unknown values stay empty so
+    the Finder can report "unknown" instead of receiving a guess.
+    """
+    device = report.get("device", {})
+    android = report.get("android", {})
+    kernel = report.get("kernel", {})
+    if not isinstance(device, dict):
+        device = {}
+    if not isinstance(android, dict):
+        android = {}
+    if not isinstance(kernel, dict):
+        kernel = {}
+
+    params: dict[str, str] = {}
+    manufacturer = str(device.get("manufacturer") or "")
+    model = _finder_model(report)
+    major = str(android.get("major") or "")
+    kernel_raw = str(kernel.get("raw") or "")
+    chipset = str(device.get("chipset") or "")
+    spl = str(android.get("security_patch") or "")
+
+    if manufacturer:
+        params["mfr"] = manufacturer
+    if model:
+        params["model"] = model
+    if major:
+        params["android"] = major
+    if kernel_raw:
+        params["kernel"] = kernel_raw
+    if chipset:
+        params["chipset"] = chipset
+    if spl:
+        params["spl"] = spl
+
+    query = urlencode(params)
+    return f"{base}?{query}" if query else base
+
+
+def human_kernel(report: dict[str, object]) -> str:
+    kernel = report.get("kernel", {})
+    if not isinstance(kernel, dict) or not kernel.get("version"):
+        return str(kernel.get("raw") or "unknown") if isinstance(kernel, dict) else "unknown"
+    parts = [f"{kernel['version']} ({kernel['branch']})"]
+    if kernel.get("rc"):
+        parts.append(f"rc{kernel['rc']}")
+    if kernel.get("kmi"):
+        parts.append(str(kernel["kmi"]))
+    return " — ".join(parts)
+
+
+# --------------------------------------------------------------------------
+# Report collection (uses ADB)
+# --------------------------------------------------------------------------
+def collect_report(serial: str) -> dict[str, object]:
+    props = get_properties(serial)
+    kernel_raw = run_adb("-s", serial, "shell", "uname", "-r").strip()
+    report = build_report(serial, props, kernel_raw, adb=adb_version())
     return report
 
 
-class MainWindow(QMainWindow):
-    def __init__(self) -> None:
-        super().__init__()
-        self.setWindowTitle("Root Toolkit — Device Inspector")
-        self.resize(760, 480)
+def write_report(report: dict[str, object], destination: Path) -> None:
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    destination.write_text(
+        json.dumps(report, indent=2, ensure_ascii=False) + "\n",
+        encoding="utf-8",
+    )
 
-        self.status = QLabel("Ready. Connect an Android device with USB debugging enabled.")
-        self.table = QTableWidget(0, 2)
-        self.table.setHorizontalHeaderLabels(["Property", "Value"])
-        self.table.horizontalHeader().setStretchLastSection(True)
 
-        self.refresh_button = QPushButton("Detect devices")
-        self.inspect_button = QPushButton("Inspect selected device")
-        self.export_button = QPushButton("Export JSON report")
-        self.inspect_button.setEnabled(False)
-        self.export_button.setEnabled(False)
+# --------------------------------------------------------------------------
+# CLI
+# --------------------------------------------------------------------------
+def _pick_device(serial: str | None) -> str:
+    devices = list_devices()
+    if not devices:
+        raise RuntimeError(
+            "No authorized device found. Enable USB debugging and accept the ADB prompt."
+        )
+    if serial:
+        known = {item["serial"] for item in devices}
+        if serial not in known:
+            raise RuntimeError(f"Device {serial} is not connected/authorized.")
+        return serial
+    return devices[0]["serial"]
 
-        self.devices: list[str] = []
-        self.current_report: dict[str, str] | None = None
 
-        layout = QVBoxLayout()
-        layout.addWidget(self.status)
-        layout.addWidget(self.refresh_button)
-        layout.addWidget(self.table)
-        layout.addWidget(self.inspect_button)
-        layout.addWidget(self.export_button)
+def run_cli(args: argparse.Namespace) -> int:
+    try:
+        serial = _pick_device(args.serial)
+        report = collect_report(serial)
+    except (RuntimeError, subprocess.SubprocessError) as exc:
+        print(json.dumps({"error": str(exc)}, ensure_ascii=False), file=sys.stderr)
+        return 2
 
-        root = QWidget()
-        root.setLayout(layout)
-        self.setCentralWidget(root)
+    if args.export:
+        write_report(report, args.export)
+    if args.finder or args.open_finder:
+        url = build_finder_url(report)
+        print(url)
+        if args.open_finder:
+            webbrowser.open(url)
+    if not args.finder and not args.open_finder:
+        print(json.dumps(report, indent=2, ensure_ascii=False))
+    return 0
 
-        self.refresh_button.clicked.connect(self.refresh_devices)
-        self.inspect_button.clicked.connect(self.inspect_selected)
-        self.export_button.clicked.connect(self.export_report)
-        self.refresh_devices()
 
-    def refresh_devices(self) -> None:
-        try:
-            self.devices = connected_devices()
-            self.table.setRowCount(0)
-            for serial in self.devices:
-                row = self.table.rowCount()
-                self.table.insertRow(row)
-                self.table.setItem(row, 0, QTableWidgetItem("Device"))
-                self.table.setItem(row, 1, QTableWidgetItem(serial))
-            self.status.setText(
-                f"Found {len(self.devices)} authorized device(s)." if self.devices
-                else "No authorized devices found. Check USB debugging and the ADB authorization prompt."
+# --------------------------------------------------------------------------
+# GUI (PySide6, imported lazily so CLI/tests work without it)
+# --------------------------------------------------------------------------
+def run_gui() -> int:
+    try:
+        from PySide6.QtWidgets import (
+            QApplication,
+            QComboBox,
+            QFileDialog,
+            QHBoxLayout,
+            QLabel,
+            QMainWindow,
+            QMessageBox,
+            QPushButton,
+            QTableWidget,
+            QTableWidgetItem,
+            QVBoxLayout,
+            QWidget,
+        )
+    except ImportError:
+        print(
+            "PySide6 is not installed. Run `pip install -r requirements.txt`, "
+            "or use `python main.py --cli`.",
+            file=sys.stderr,
+        )
+        return 3
+
+    class MainWindow(QMainWindow):
+        def __init__(self) -> None:
+            super().__init__()
+            self.setWindowTitle(f"{APP_NAME} — Device Inspector {VERSION}")
+            self.resize(820, 560)
+            self.report: dict[str, object] | None = None
+            self.devices: list[dict[str, str]] = []
+
+            self.status = QLabel(
+                "Read-only inspection. Connect a device you own and enable USB debugging."
             )
-            self.inspect_button.setEnabled(bool(self.devices))
-        except Exception as exc:
-            self.status.setText(str(exc))
-            self.inspect_button.setEnabled(False)
+            self.status.setWordWrap(True)
 
-    def inspect_selected(self) -> None:
-        if not self.devices:
-            return
-        serial = self.devices[0]
-        try:
-            self.current_report = collect_properties(serial)
+            self.device_box = QComboBox()
+            self.device_box.setMinimumWidth(260)
+            self.refresh_button = QPushButton("Detect devices")
+            self.inspect_button = QPushButton("Inspect selected device")
+            self.export_button = QPushButton("Export JSON report")
+            self.finder_button = QPushButton("Open in Finder")
+            self.copy_button = QPushButton("Copy Finder link")
+            self.export_button.setEnabled(False)
+            self.finder_button.setEnabled(False)
+            self.copy_button.setEnabled(False)
+
+            self.table = QTableWidget(0, 2)
+            self.table.setHorizontalHeaderLabels(["Property", "Value"])
+            self.table.horizontalHeader().setStretchLastSection(True)
+            self.table.setEditTriggers(QTableWidget.NoEditTriggers)
+
+            device_row = QHBoxLayout()
+            device_row.addWidget(QLabel("Device:"))
+            device_row.addWidget(self.device_box, 1)
+            device_row.addWidget(self.refresh_button)
+
+            action_row = QHBoxLayout()
+            action_row.addWidget(self.inspect_button)
+            action_row.addWidget(self.export_button)
+            action_row.addWidget(self.finder_button)
+            action_row.addWidget(self.copy_button)
+
+            layout = QVBoxLayout()
+            layout.addWidget(self.status)
+            layout.addLayout(device_row)
+            layout.addWidget(self.table, 1)
+            layout.addLayout(action_row)
+
+            root = QWidget()
+            root.setLayout(layout)
+            self.setCentralWidget(root)
+
+            self.refresh_button.clicked.connect(self.refresh_devices)
+            self.inspect_button.clicked.connect(self.inspect_selected)
+            self.export_button.clicked.connect(self.export_report)
+            self.finder_button.clicked.connect(self.open_finder)
+            self.copy_button.clicked.connect(self.copy_finder_link)
+            self.refresh_devices()
+
+        def refresh_devices(self) -> None:
+            self.device_box.clear()
+            self.report = None
+            self._set_actions(False)
+            try:
+                self.devices = list_devices()
+            except (RuntimeError, subprocess.SubprocessError) as exc:
+                self.devices = []
+                self.status.setText(str(exc))
+                return
+            for item in self.devices:
+                label = item["serial"]
+                if item.get("model"):
+                    label += f" — {item['model']}"
+                self.device_box.addItem(label, item["serial"])
+            if self.devices:
+                self.status.setText(f"Found {len(self.devices)} authorized device(s).")
+                self.inspect_button.setEnabled(True)
+            else:
+                self.status.setText(
+                    "No authorized devices found. Check USB debugging and the ADB prompt."
+                )
+                self.inspect_button.setEnabled(False)
+
+        def _set_actions(self, enabled: bool) -> None:
+            self.export_button.setEnabled(enabled)
+            self.finder_button.setEnabled(enabled)
+            self.copy_button.setEnabled(enabled)
+
+        def inspect_selected(self) -> None:
+            serial = self.device_box.currentData()
+            if not serial:
+                return
+            try:
+                self.report = collect_report(serial)
+            except (RuntimeError, subprocess.SubprocessError) as exc:
+                QMessageBox.critical(self, "Inspection failed", str(exc))
+                return
+            rows = _report_rows(self.report)
             self.table.setRowCount(0)
-            for key, value in self.current_report.items():
+            for key, value in rows:
                 row = self.table.rowCount()
                 self.table.insertRow(row)
                 self.table.setItem(row, 0, QTableWidgetItem(key))
                 self.table.setItem(row, 1, QTableWidgetItem(value or "(empty)"))
             self.status.setText(f"Read-only inspection complete: {serial}")
-            self.export_button.setEnabled(True)
-        except Exception as exc:
-            QMessageBox.critical(self, "Inspection failed", str(exc))
+            self._set_actions(True)
 
-    def export_report(self) -> None:
-        if not self.current_report:
-            return
-        path, _ = QFileDialog.getSaveFileName(
-            self, "Save diagnostic report", "device-report.json", "JSON files (*.json)"
-        )
-        if not path:
-            return
-        try:
-            Path(path).write_text(
-                json.dumps(self.current_report, indent=2, ensure_ascii=False),
-                encoding="utf-8",
+        def export_report(self) -> None:
+            if not self.report:
+                return
+            path, _ = QFileDialog.getSaveFileName(
+                self,
+                "Save diagnostic report",
+                "device-report.json",
+                "JSON files (*.json)",
             )
-            self.status.setText(f"Report saved: {path}")
-        except OSError as exc:
-            QMessageBox.critical(self, "Export failed", str(exc))
+            if not path:
+                return
+            try:
+                write_report(self.report, Path(path))
+                self.status.setText(f"Report saved: {path}")
+            except OSError as exc:
+                QMessageBox.critical(self, "Export failed", str(exc))
 
+        def open_finder(self) -> None:
+            if not self.report:
+                return
+            webbrowser.open(build_finder_url(self.report))
 
-def main() -> int:
+        def copy_finder_link(self) -> None:
+            if not self.report:
+                return
+            QApplication.clipboard().setText(build_finder_url(self.report))
+            self.status.setText("Finder link copied to clipboard.")
+
+    def _report_rows(report: dict[str, object]) -> list[tuple[str, str]]:
+        device = report.get("device", {})
+        android = report.get("android", {})
+        if not isinstance(device, dict):
+            device = {}
+        if not isinstance(android, dict):
+            android = {}
+        rows = [
+            ("Serial", str(report.get("serial") or "")),
+            ("Manufacturer", str(device.get("manufacturer_raw") or "")),
+            ("Model", str(device.get("model") or "")),
+            ("Codename", str(device.get("device") or "")),
+            ("SoC", " ".join(
+                part for part in (device.get("soc_manufacturer"), device.get("soc_model")) if part
+            )),
+            ("Chipset (Finder)", str(device.get("chipset") or "unknown")),
+            ("Android", str(android.get("release") or "")),
+            ("SDK", str(android.get("sdk") or "")),
+            ("Security patch", str(android.get("security_patch") or "")),
+            ("Build ID", str(android.get("build_id") or "")),
+            ("Fingerprint", str(android.get("fingerprint") or "")),
+            ("ABI", str(device.get("abi") or "")),
+            ("Kernel", human_kernel(report)),
+            ("Collected", str(report.get("collected_at") or "")),
+        ]
+        return rows
+
     app = QApplication(sys.argv)
     window = MainWindow()
     window.show()
     return app.exec()
+
+
+def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description="Read-only Android device inspector")
+    parser.add_argument("--cli", action="store_true", help="print JSON instead of opening the GUI")
+    parser.add_argument("--serial", help="target a specific adb serial")
+    parser.add_argument("--export", type=Path, help="write the JSON report to this path")
+    parser.add_argument("--finder", action="store_true", help="print the Finder URL")
+    parser.add_argument(
+        "--open-finder", action="store_true", help="open the Finder URL in the browser"
+    )
+    parser.add_argument("--version", action="version", version=f"{APP_NAME} {VERSION}")
+    return parser.parse_args(argv)
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = parse_args(argv)
+    if args.cli or args.export or args.finder or args.open_finder:
+        return run_cli(args)
+    return run_gui()
 
 
 if __name__ == "__main__":
