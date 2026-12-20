@@ -64,7 +64,7 @@ ANDROID_NDK_HOME=/path/to/android-ndk ./exploit/build.sh
 - **הסתברותי** — המרוץ דורש מספר ניסיונות; כשל או quarantine דורשים reboot לפני ניסיון נוסף.
 - **פורט פר-מכשיר** — offsets מ-`kernel_params.h` חייבים להתאים לקרנל המדויק; אחרת panic/קריסה.
 - **zombie/PARKED** — אחרי כשל ייתכן שה-chain משאיר מצב PARKED; reboot הוא הדרך הנקייה.
-- **SELinux** — בסוף השרשרת SELinux מוחזר ל-Enforcing; ה-chain נבדק על Nothing Phone 2 בלבד. באובונטו ה-PoC מכוון לקרנל 7.0.0-30-generic, אבל ב-Android ההתאמה שונה.
+- **SELinux permissive** — ה-chain מוריד את `selinux_state.enforcing` ל-0 והשירות מוודא ש-SELinux נשאר permissive לאחר ה-`late-load` (לפי ה-README: restores permissive SELinux). ה-chain נבדק על Nothing Phone 2 בלבד; באובונטו ה-PoC מכוון לקרנל 7.0.0-30-generic, אבל ב-Android ההתאמה שונה.
 - **UAR כללי** — המחקר של V4bel מציין שניתן לנצל את UAR גם מול `untrusted_app` במכשירים מסוימים (למשל Galaxy S26 Ultra עם קרנל פגיע), אבל האקספלויט ל-Android לא בהכרח פומבי.
 
 ## מקורות
