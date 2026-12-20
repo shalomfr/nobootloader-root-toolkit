@@ -15,6 +15,8 @@
     <nav>
       <a href="#approach">גישות</a>
       <a href="#tools">כלים</a>
+      <a href="#check">פגיעוּת</a>
+      <a href="#research">מחקרים</a>
       <a href="#legacy">היסטוריה</a>
       <a href="#ports">פורטים</a>
       <a class="gh" href="https://github.com/unisocsu/nobootloader-root-toolkit" target="_blank" rel="noopener">GitHub ↗</a>
@@ -27,7 +29,7 @@
   <!-- ================= HERO ================= -->
   <section class="hero">
     <div class="wrap">
-      <span class="pill"><span class="dot"></span> אוסף מתועד · מתעדכן</span>
+      <span class="pill"><span class="dot"></span> אוסף מתועד · מתעדכן · 2026</span>
       <h1>ROOT באנדרואיד<br><em>בלי לפתוח Bootloader</em></h1>
       <p class="lead">
         כלים, אקספלויטים ומחקרים שמשיגים הרשאות root דרך חולשות קרנל, דרייברים וממשקי יצרן —
@@ -39,8 +41,8 @@
       </div>
 
       <div class="stats">
-        <div class="stat"><b>3</b><span>כלים מתועדים לעומק</span></div>
-        <div class="stat"><b>8</b><span>פורטים קהילתיים ל-GhostLock</span></div>
+        <div class="stat"><b>10</b><span>כלים מתועדים לעומק</span></div>
+        <div class="stat"><b>60+</b><span>פורטים ואפליקציות קהילתיות</span></div>
         <div class="stat"><b>7</b><span>אקספלויטים היסטוריים</span></div>
         <div class="stat"><b>Android 17</b><span>ה-root הפומבי הראשון</span></div>
       </div>
@@ -68,12 +70,12 @@
         <div class="box">
           <div class="num">01</div>
           <h3>אקספלויט בקרנל</h3>
-          <p>ניצול חולשת UAF / OOB בקרנל כדי להשיג קריאה/כתיבה ולשנות <code>cred</code> — כמו GhostLock.</p>
+          <p>ניצול חולשת UAF / OOB / page-cache write בקרנל כדי להשיג קריאה/כתיבה ולשנות <code>cred</code> — כמו GhostLock, DirtyFrag ו-CVE-2026-98260.</p>
         </div>
         <div class="box">
           <div class="num">02</div>
-          <h3>דרייבר יצרן</h3>
-          <p>ניצול חולשה בדרייבר ספציפי ל-MediaTek / Unisoc / Qualcomm — כמו mtk-su.</p>
+          <h3>דרייבר יצרן / GPU</h3>
+          <p>ניצול חולשה בדרייבר ספציפי ל-MediaTek / Qualcomm / Mali — כמו mtk-su, Adreno KGSL ו-MiTV4 Utgard.</p>
         </div>
         <div class="box">
           <div class="num">03</div>
@@ -82,8 +84,8 @@
         </div>
         <div class="box">
           <div class="num">04</div>
-          <h3>temp-root → KSU</h3>
-          <p>root זמני שמשמש כנקודת קפיצה להתקנת KernelSU / פתרון קבוע בלי unlock.</p>
+          <h3>temp-root → KernelSU / LKM</h3>
+          <p>root זמני (לרוב דרך page-cache write או UAF) שמשמש לטעינת מודול KernelSU לא חתום (<code>ksud late-load</code>) — כמו DFRoot, DWRoot ו-uhidroot.</p>
         </div>
       </div>
     </div>
@@ -95,94 +97,289 @@
       <div class="section-head">
         <div class="eyebrow">הרשימה</div>
         <h2>כלים מתועדים</h2>
-        <p>כל כלי מתועד בקובץ נפרד עם מקור, תנאי תאימות, מנגנון טכני ומדריך שימוש.</p>
+        <p>כל כלי מתועד בקובץ נפרד עם מקור, תנאי תאימות, מנגנון טכני, מדריך שימוש ומגבלות.</p>
       </div>
 
-      <!-- GhostLock -->
-      <article class="tool">
-        <div class="tool-head">
-          <h3>GhostLock — CVE-2026-43499</h3>
-          <div class="chips">
-            <span class="chip info">אקספלויט קרנל</span>
-            <span class="chip ok">exploit מלא פומבי</span>
-            <span class="chip warn">CVSS 7.8</span>
+      <div class="subhead">
+        <h3>אקספלויטים מודרניים (2026)</h3>
+        <span>UAF · page-cache write · GPU DMA</span>
+      </div>
+
+      <div class="tool-grid">
+
+        <!-- GhostLock -->
+        <article class="tool compact">
+          <div class="tool-head">
+            <h3>GhostLock — CVE-2026-43499</h3>
+            <div class="chips">
+              <span class="chip info">futex-PI UAF</span>
+              <span class="chip ok">exploit מלא פומבי</span>
+              <span class="chip warn">CVSS 7.8</span>
+            </div>
           </div>
-        </div>
-        <p class="sub">futex-PI Use-After-Free · Linux 2.6.39 – 7.1 · עד אנדרואיד 17</p>
-        <p class="desc">
-          UAF ב-<code>remove_waiter()</code> משאיר <code>rt_mutex_waiter</code> תלוי על ה-stack.
-          משם: stack reclaim → arbitrary R/W → patch <code>cred</code> + כיבוי SELinux.
-          עוקף kCFI, KPTI ו-KASLR. זהו ה-root הפומבי הראשון לאנדרואיד 17.
-        </p>
-        <div class="kv">
-          <div><b>צ'יפסט</b><span>כל קרנל Linux עם <code>CONFIG_FUTEX_PI=y</code></span></div>
-          <div><b>תוקן ב</b><span>6.1.175 · 6.6.140 · 6.12.86 · 6.18.27 · 7.0.4</span></div>
-          <div><b>חיסרון</b><span>הסתברותי · offsets לכל מכשיר · סיכון panic</span></div>
-          <div><b>מקור</b><span>NebuSec / CyberMeowfia</span></div>
-        </div>
-        <div class="code-block">git clone https://github.com/NebuSec/CyberMeowfia
+          <p class="sub">Linux 2.6.39 – 7.1 · <code>CONFIG_FUTEX_PI=y</code> · עד אנדרואיד 17</p>
+          <p class="desc">
+            UAF ב-<code>remove_waiter()</code> משאיר <code>rt_mutex_waiter</code> תלוי על ה-stack.
+            משם: stack reclaim → arbitrary R/W → patch <code>cred</code> + כיבוי SELinux.
+            עוקף kCFI, KPTI ו-KASLR. זהו ה-root הפומבי הראשון לאנדרואיד 17.
+          </p>
+          <div class="kv">
+            <div><b>תוקן ב</b><span>6.1.175 · 6.6.140 · 6.12.86 · 6.18.27 · 7.0.4</span></div>
+            <div><b>חיסרון</b><span>הסתברותי · offsets לכל מכשיר · סיכון panic</span></div>
+            <div><b>מקור</b><span>NebuSec / CyberMeowfia</span></div>
+          </div>
+          <div class="code-block">git clone https://github.com/NebuSec/CyberMeowfia
 cd CyberMeowfia/IonStack/CVE-2026-43499/exploit
-make list-projects
-make PROJECT=blazer-CP2A.260605.012</div>
-        <a class="more" href="https://github.com/unisocsu/nobootloader-root-toolkit/blob/main/docs/cve-2026-43499-ghostlock.md" target="_blank" rel="noopener">תיעוד מלא + מדריך שימוש ←</a>
-      </article>
+make list-projects</div>
+          <a class="more" href="https://github.com/unisocsu/nobootloader-root-toolkit/blob/main/docs/cve-2026-43499-ghostlock.md" target="_blank" rel="noopener">תיעוד מלא + מדריך שימוש ←</a>
+        </article>
 
-      <!-- unisoc-su -->
-      <article class="tool">
-        <div class="tool-head">
-          <h3>unisoc-su</h3>
-          <div class="chips">
-            <span class="chip info">ממשק יצרן לא מאובטח</span>
-            <span class="chip ok">עובד על מכשירים לא מתוקנים</span>
-            <span class="chip bad">עד אנדרואיד 13</span>
+        <!-- DirtyFrag -->
+        <article class="tool compact">
+          <div class="tool-head">
+            <h3>DirtyFrag / DFRoot — CVE-2026-43284</h3>
+            <div class="chips">
+              <span class="chip info">page-cache write</span>
+              <span class="chip ok">exploit פעיל</span>
+              <span class="chip warn">temp-root</span>
+            </div>
           </div>
-        </div>
-        <p class="sub">CVE-2025-31710 · Unisoc / Spreadtrum</p>
-        <p class="desc">
-          ניצול <code>com.sprd.engineermode</code> כדי להתחבר ל-socket <code>cmd_skt</code> של השירות
-          <code>cmd_services</code> שרץ כ-root. מאנדרואיד 14 הוסר <code>sharedUserId</code> ולכן SELinux חוסם.
-        </p>
-        <div class="kv">
-          <div><b>צ'יפסט</b><span>Unisoc / Spreadtrum</span></div>
-          <div><b>יתרון</b><span>יש מסלול אופליין ללא adb / שיזוקו</span></div>
-          <div><b>חיסרון</b><span>תהליך רב-שלבי · תזמון קריטי · SELinux נשאר enforcing</span></div>
-          <div><b>מקור</b><span>Skorpion96/unisoc-su</span></div>
-        </div>
-        <a class="more" href="https://github.com/unisocsu/nobootloader-root-toolkit/blob/main/docs/unisoc-su.md" target="_blank" rel="noopener">תיעוד מלא + מדריך שימוש ←</a>
-      </article>
+          <p class="sub">XFRM / ESP (AES-CBC) · Samsung-first + פורטים</p>
+          <p class="desc">
+            הקרנל מפענח חבילות ESP ישירות ל-page cache. על ידי בחירת <code>IV</code> מתאימה דורסים בלוק 16 בייטים
+            ב-<code>libc++.so</code> בלי הרשאת כתיבה; משם shellcode → <code>crash_dump64</code> → <code>vendor_file</code>
+            → <code>dfroot.ko</code> → SELinux permissive → <code>ksud late-load</code>.
+          </p>
+          <div class="kv">
+            <div><b>דורש SU manager</b><span>Samsung: diabl0w/KernelSU · אחרים: KernelSU, KernelSU-Next, KowSU, BakaSU</span></div>
+            <div><b>KMI</b><span>8 מודולים: android12-5.10 … android17-6.18</span></div>
+            <div><b>שורד reboot?</b><span>לא — reboot משחזר את המצב</span></div>
+            <div><b>במשפחה</b><span>DFReroot · DirtyInit · LSPromise · DirtyFalg-vr</span></div>
+          </div>
+          <a class="more" href="https://github.com/unisocsu/nobootloader-root-toolkit/blob/main/docs/dirtyfrag.md" target="_blank" rel="noopener">תיעוד מלא + מדריך שימוש ←</a>
+        </article>
 
-      <!-- mtk-su -->
-      <article class="tool">
-        <div class="tool-head">
-          <h3>mtk-su</h3>
-          <div class="chips">
-            <span class="chip info">אקספלויט דרייבר</span>
-            <span class="chip warn">היסטורי (2019)</span>
+        <!-- DirtyWrap -->
+        <article class="tool compact">
+          <div class="tool-head">
+            <h3>DirtyWrap / DWRoot — CVE-2026-145930</h3>
+            <div class="chips">
+              <span class="chip info">page-cache write</span>
+              <span class="chip ok">נבדק על חומרה</span>
+              <span class="chip warn">דורש CONFIG_TLS</span>
+            </div>
           </div>
-        </div>
-        <p class="sub">MediaTek MT67xx / MT816x / MT817x / MT8183 · r20</p>
-        <p class="desc">
-          בינארי יחיד שמנצל חולשה בעיצוב התוכנה של MediaTek להעלאת ה-shell ל-root זמני —
-          "כמו להריץ su, בלי להתקין su". במכשירים מסוימים שימש כנקודת קפיצה ל-root קבוע.
-        </p>
-        <div class="kv">
-          <div><b>צ'יפסט</b><span>MediaTek 64-bit / 32-bit</span></div>
-          <div><b>דרישות</b><span>ADB או טרמינל · קרנל לא מוקשח</span></div>
-          <div><b>חיסרון</b><span>רלוונטי בעיקר ל-2019 ומטה · מתוקן ב-FW חדשים</span></div>
-          <div><b>מקור</b><span>pikpikcu/mtk-su</span></div>
-        </div>
-        <a class="more" href="https://github.com/unisocsu/nobootloader-root-toolkit/blob/main/docs/mtk-su.md" target="_blank" rel="noopener">תיעוד מלא + מדריך שימוש ←</a>
-      </article>
+          <p class="sub">kTLS <code>sk_msg_clone()</code> cursor-wrap · OnePlus / OPPO</p>
+          <p class="desc">
+            כתיבה ל-page cache דרך באג ב-kTLS. שלב 0 דורס את <code>/system/bin/iptables</code> ופותח netd-domain
+            root shell על <code>127.0.0.1:45678</code>; השרשרת המלאה ממשיכה <code>crash_dump64</code> →
+            hook ב-<code>libc++.so</code> → <code>dfroot.ko</code> → SELinux permissive → <code>ksud</code>.
+          </p>
+          <div class="kv">
+            <div><b>נבדק על</b><span>OnePlus CPH2653 (A16, 6.6.144) · OPPO PKB110 (A17, 6.6.118)</span></div>
+            <div><b>DWRoot</b><span>אפליקציה + CLI + GUI · בוחר DirtyWrap / DirtyFrag אוטומטית</span></div>
+            <div><b>תנאי</b><span><code>tls</code> נטען · log buffer לא Off</span></div>
+            <div><b>מקור</b><span>HoneyWhiteCloud/DirtyWrap-Android · VoidInTheShell/DWRoot</span></div>
+          </div>
+          <a class="more" href="https://github.com/unisocsu/nobootloader-root-toolkit/blob/main/docs/dirtywrap.md" target="_blank" rel="noopener">תיעוד מלא + מדריך שימוש ←</a>
+        </article>
+
+        <!-- RebirthRoot -->
+        <article class="tool compact">
+          <div class="tool-head">
+            <h3>RebirthRoot — CVE-2026-143204 (UAR)</h3>
+            <div class="chips">
+              <span class="chip info">UAF ב-TCP/IP</span>
+              <span class="chip warn">דורש Shizuku</span>
+              <span class="chip warn">v1.1</span>
+            </div>
+          </div>
+          <p class="sub">Use-After-Rebirth (UAR) · Nothing Phone 2 · Android 16 / 5.10.252</p>
+          <p class="desc">
+            מרוץ ב-TCP OOO queue משחרר <code>sk_buff</code>; reclaim עם pipe buffers / AF_UNIX / <code>io_uring</code>
+            מדליף KASLR ו-<code>cred</code>. Stage B מזייף fclone ו-rb-tree, מוריד <code>cap_effective</code>
+            ומאפס <code>selinux_state.enforcing</code>; ptrace injection ל-<code>ueventd</code> פותח root shell
+            על <code>127.0.0.1:14444</code>, ואז <code>libksud.so late-load</code>.
+          </p>
+          <div class="kv">
+            <div><b>תוקן ב</b><span>commit <code>8cc3aef0cb19</code></span></div>
+            <div><b>variant נוסף</b><span>CVE-2026-143466 (<code>IPV6_ADDRFORM</code>) — לא בשימוש</span></div>
+            <div><b>תבנית פורט</b><span><code>kernel_params.h</code> (אפסים — לא רצה כמות שהיא)</span></div>
+            <div><b>מקור</b><span>xplicit-dev/RebirthRoot · V4bel/UAR</span></div>
+          </div>
+          <a class="more" href="https://github.com/unisocsu/nobootloader-root-toolkit/blob/main/docs/rebirthroot.md" target="_blank" rel="noopener">תיעוד מלא + מדריך שימוש ←</a>
+        </article>
+
+        <!-- CVE-2026-98260 -->
+        <article class="tool compact">
+          <div class="tool-head">
+            <h3>CVE-2026-98260</h3>
+            <div class="chips">
+              <span class="chip info">POSIX CPU timer UAF</span>
+              <span class="chip ok">פורטים מאומתים</span>
+              <span class="chip warn">temp-root</span>
+            </div>
+          </div>
+          <p class="sub">tracefs leak → order-1 slab reclaim → <code>rb_erase()</code> zero-write</p>
+          <p class="desc">
+            UAF ב-<code>posix-cpu-timers</code> מאפשר reclaim של דף order-1 עם 8KiB <code>AF_UNIX</code>
+            והפעלת <code>rb_erase()</code> שכותב 8 בייטי אפסים ל-<code>cred</code> או ל-<code>selinux_state</code>.
+            משם <code>setuid(0)</code> או forged <code>cred</code> + <code>ksud late-load</code>.
+          </p>
+          <div class="kv">
+            <div><b>תוקן</b><span>upstream <code>d9ae467e617c</code> (ראשון ב-6.12.112)</span></div>
+            <div><b>פורטים נבחרים</b><span>Xiaomi 17 · iQOO Z9 Turbo · Shark · Time-My-Galaxy</span></div>
+            <div><b>אזהרה</b><span>תהליך parked — אין להרוג, reboot בלבד</span></div>
+            <div><b>מקור</b><span>YuKongA · Dream-Rainy · woshigenm</span></div>
+          </div>
+          <a class="more" href="https://github.com/unisocsu/nobootloader-root-toolkit/blob/main/docs/cve-2026-98260.md" target="_blank" rel="noopener">תיעוד מלא + מדריך שימוש ←</a>
+        </article>
+
+        <!-- CVE-2026-99491 -->
+        <article class="tool compact">
+          <div class="tool-head">
+            <h3>CVE-2026-99491 (+ CVE-2026-98499)</h3>
+            <div class="chips">
+              <span class="chip info">wacom HID UAF</span>
+              <span class="chip warn">דרך /dev/uhid</span>
+              <span class="chip ok">KernelSU LKM</span>
+            </div>
+          </div>
+          <p class="sub">shell domain (uid 2000) · GKI 5.15–6.18 · התאמה לפי build</p>
+          <p class="desc">
+            הסרת sibling משחררת <code>input_dev</code> בלי לאפס את <code>shared-&gt;touch_input</code>;
+            skb spray משתלט עם fake <code>input_dev</code>, ודיווחי MUTE/SYN של ה-pad כותבים 8 בייטים קבועים
+            ל-<code>cred</code> ול-<code>selinux_state</code>; <code>finit_module</code> ל-KO המנהל ואז <code>ksud late-load</code>.
+          </p>
+          <div class="kv">
+            <div><b>מאומת</b><span>OnePlus 16 PYB110 (6.18.21, ~1.9s) · iQOO 15 (6.12.58) · Redmi K70 (5.15.178)</span></div>
+            <div><b>אפליקציה</b><span><code>aapplle/uhidroot</code> — כיול boot.img offline, 35 builds</span></div>
+            <div><b>תוקן</b><span>upstream <code>ef32877368a7</code> (backport <code>1178927ffa54</code>)</span></div>
+          </div>
+          <a class="more" href="https://github.com/unisocsu/nobootloader-root-toolkit/blob/main/docs/cve-2026-99491.md" target="_blank" rel="noopener">תיעוד מלא + מדריך שימוש ←</a>
+        </article>
+
+        <!-- CVE-2026-64560 -->
+        <article class="tool compact">
+          <div class="tool-head">
+            <h3>CVE-2026-64560</h3>
+            <div class="chips">
+              <span class="chip info">POSIX CPU timer UAF</span>
+              <span class="chip warn">PoC = trigger בלבד</span>
+              <span class="chip ok">פורטים קהילתיים</span>
+            </div>
+          </div>
+          <p class="sub">non-leader <code>exec()</code> race · Linux 5.7+ · תוקן 2026-07-29</p>
+          <p class="desc">
+            <code>de_thread()</code> → <code>switch_leader()</code> משאיר leader ישן עם <code>sighand == NULL</code>;
+            <code>posix_cpu_timer_del()</code> מדלג על הסרת ה-node מה-rbtree ומשחרר <code>k_itimer</code> בעודו מקושר.
+            ה-PoC הציבורי מאמת את המרוץ; שרשראות מלאות קיימות לפורטים.
+          </p>
+          <div class="kv">
+            <div><b>תוקן</b><span>5.10.262 · 5.15.213 · 6.1.180 · 6.6.147 · 6.12.100 · 6.18.41 · 7.1.5</span></div>
+            <div><b>פורטים</b><span>Xiaomi 18 Pro · OnePlus 15T / Ace 6 / 13 · Xiaomi 15 · realme</span></div>
+            <div><b>מקור</b><span>villager1314 · NebuSec CyberMeowfia</span></div>
+          </div>
+          <a class="more" href="https://github.com/unisocsu/nobootloader-root-toolkit/blob/main/docs/cve-2026-64560.md" target="_blank" rel="noopener">תיעוד מלא + מדריך שימוש ←</a>
+        </article>
+
+      </div>
+
+      <div class="subhead">
+        <h3>צ'יפסטים ומכשירים ספציפיים</h3>
+        <span>MediaTek · Unisoc · Mali-400</span>
+      </div>
+
+      <div class="tool-grid">
+
+        <!-- unisoc-su -->
+        <article class="tool compact">
+          <div class="tool-head">
+            <h3>unisoc-su</h3>
+            <div class="chips">
+              <span class="chip info">ממשק יצרן לא מאובטח</span>
+              <span class="chip ok">עובד על מכשירים לא מתוקנים</span>
+              <span class="chip bad">עד אנדרואיד 13</span>
+            </div>
+          </div>
+          <p class="sub">CVE-2025-31710 · Unisoc / Spreadtrum</p>
+          <p class="desc">
+            ניצול <code>com.sprd.engineermode</code> כדי להתחבר ל-socket <code>cmd_skt</code> של השירות
+            <code>cmd_services</code> שרץ כ-root. מאנדרואיד 14 הוסר <code>sharedUserId</code> ולכן SELinux חוסם.
+          </p>
+          <div class="kv">
+            <div><b>צ'יפסט</b><span>Unisoc / Spreadtrum</span></div>
+            <div><b>יתרון</b><span>יש מסלול אופליין ללא adb / שיזוקו</span></div>
+            <div><b>חיסרון</b><span>תהליך רב-שלבי · תזמון קריטי · SELinux נשאר enforcing</span></div>
+            <div><b>מקור</b><span>Skorpion96/unisoc-su</span></div>
+          </div>
+          <a class="more" href="https://github.com/unisocsu/nobootloader-root-toolkit/blob/main/docs/unisoc-su.md" target="_blank" rel="noopener">תיעוד מלא + מדריך שימוש ←</a>
+        </article>
+
+        <!-- mtk-su -->
+        <article class="tool compact">
+          <div class="tool-head">
+            <h3>mtk-su</h3>
+            <div class="chips">
+              <span class="chip info">אקספלויט דרייבר</span>
+              <span class="chip warn">היסטורי (2019)</span>
+            </div>
+          </div>
+          <p class="sub">MediaTek MT67xx / MT816x / MT817x / MT8183 · r20</p>
+          <p class="desc">
+            בינארי יחיד שמנצל חולשה בעיצוב התוכנה של MediaTek להעלאת ה-shell ל-root זמני —
+            "כמו להריץ su, בלי להתקין su". במכשירים מסוימים שימש כנקודת קפיצה ל-root קבוע.
+          </p>
+          <div class="kv">
+            <div><b>צ'יפסט</b><span>MediaTek 64-bit / 32-bit</span></div>
+            <div><b>דרישות</b><span>ADB או טרמינל · קרנל לא מוקשח</span></div>
+            <div><b>חיסרון</b><span>רלוונטי בעיקר ל-2019 ומטה · מתוקן ב-FW חדשים</span></div>
+            <div><b>מקור</b><span>pikpikcu/mtk-su</span></div>
+          </div>
+          <a class="more" href="https://github.com/unisocsu/nobootloader-root-toolkit/blob/main/docs/mtk-su.md" target="_blank" rel="noopener">תיעוד מלא + מדריך שימוש ←</a>
+        </article>
+
+        <!-- MiTV4 Utgard -->
+        <article class="tool compact">
+          <div class="tool-head">
+            <h3>MiTV4 / Amlogic Utgard LPE</h3>
+            <div class="chips">
+              <span class="chip info">GPU DMA write</span>
+              <span class="chip warn">ללא CVE</span>
+              <span class="chip bad">Android 6 (2015)</span>
+            </div>
+          </div>
+          <p class="sub">Mali-400 Utgard · Amlogic S905L2 · Xiaomi MiTV4 · Linux 3.14.29</p>
+          <p class="desc">
+            הפונקציה <code>mali_mem_validation_check()</code> נבנתה כ-<code>return OK</code>, ולכן
+            <code>MALI_IOC_MEM_BIND</code> מקבל כל כתובת פיזית. GPU DMA כותב ל-16 slots פנויים ב-<code>sys_call_table</code>
+            → <code>kallsyms_lookup_name</code> → <code>memcpy</code> → SELinux permissive → <code>core_pattern</code>.
+          </p>
+          <div class="kv">
+            <div><b>מאומת על</b><span>MiTV4-ANSM0 (<code>xmen</code>), build 21.11.13.2897</span></div>
+            <div><b>יתרון</b><span>ללא KASLR bypass או spray · נבדק על חומרה</span></div>
+            <div><b>חיסרון</b><span>משנה <code>/system</code> (מתקין su) · לא רלוונטי למודרני</span></div>
+            <div><b>מקור</b><span>Yeuoly/mitv4-utgard-lpe · prior art: lr-m/RIPMaliUtgard</span></div>
+          </div>
+          <a class="more" href="https://github.com/unisocsu/nobootloader-root-toolkit/blob/main/docs/mitv4-utgard-lpe.md" target="_blank" rel="noopener">תיעוד מלא + מדריך שימוש ←</a>
+        </article>
+
+      </div>
     </div>
   </section>
 
-  <!-- ================= KERNEL TABLE ================= -->
-  <section>
+  <!-- ================= CHECK ================= -->
+  <section id="check">
     <div class="wrap">
       <div class="section-head">
         <div class="eyebrow">בדיקת פגיעוּת</div>
-        <h2>האם הקרנל שלך פגיע ל-GhostLock?</h2>
-        <p>פגיע אם הקרנל בטווח 2.6.39–7.1 <strong>וגם</strong> מתחת לגרסה המתוקנת בענף שלך.</p>
+        <h2>האם המכשיר שלך פגיע?</h2>
+        <p>פגיעוּת נקבעת לפי גרסת הקרנל <strong>וגם</strong> לפי ה-build / SPL המדויק. כלי ה-exploit בודקים את הקרנל בזמן ריצה ומדווחים אם המיטיגציה קיימת.</p>
+      </div>
+
+      <div class="subhead">
+        <h3>GhostLock — CVE-2026-43499</h3>
+        <span>פגיע אם 2.6.39 ≤ גרסה &lt; המתוקנת בענף</span>
       </div>
       <div class="table-wrap">
         <table>
@@ -197,6 +394,115 @@ make PROJECT=blazer-CP2A.260605.012</div>
             <tr><td><b>7.0.x</b></td><td>7.0.4</td></tr>
           </tbody>
         </table>
+      </div>
+
+      <div class="subhead">
+        <h3>טבלת תיקונים מהירה — 2026</h3>
+        <span>גרסאות מתוקנות / קומיטים</span>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>CVE / כלי</th><th>מנגנון</th><th>תוקן ב</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><b>DirtyFrag</b> (CVE-2026-43284)</td><td>page-cache write (ESP)</td><td>אין תיקון צד-משתמש — תלוי בקרנל / SPL; הכלי בודק בזמן ריצה</td></tr>
+            <tr><td><b>DirtyWrap</b> (CVE-2026-145930)</td><td>page-cache write (kTLS)</td><td>דורש <code>CONFIG_TLS</code>; תלוי בקרנל / SPL</td></tr>
+            <tr><td><b>CVE-2026-98260</b></td><td>POSIX CPU timer UAF</td><td>upstream <code>d9ae467e617c</code>; ראשון ב-6.12.112</td></tr>
+            <tr><td><b>CVE-2026-99491</b></td><td>wacom HID UAF דרך uhid</td><td>upstream <code>ef32877368a7</code>; backport <code>1178927ffa54</code> (5.15)</td></tr>
+            <tr><td><b>CVE-2026-64560</b></td><td>POSIX CPU timer — non-leader exec race</td><td>5.10.262 · 5.15.213 · 6.1.180 · 6.6.147 · 6.12.100 · 6.18.41 · 7.1.5 · 7.2-rc3</td></tr>
+            <tr><td><b>RebirthRoot</b> (CVE-2026-143204)</td><td>UAF ב-TCP (Use-After-Rebirth)</td><td>commit <code>8cc3aef0cb19</code></td></tr>
+            <tr><td><b>Bad Epoll</b> (CVE-2026-46242)</td><td>UAF ב-<code>eventpoll</code></td><td>6.18.33 · 7.0.10 · 7.1-rc1+ (אין exploit ציבורי)</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="code-block">adb shell uname -r
+adb shell getprop ro.build.version.security_patch
+adb shell getprop ro.product.device</div>
+    </div>
+  </section>
+
+  <!-- ================= RESEARCH ================= -->
+  <section id="research">
+    <div class="wrap">
+      <div class="section-head">
+        <div class="eyebrow">מחקרים</div>
+        <h2>מחקרים וכלים מוגבלים</h2>
+        <p>
+          חולשות ומחקרים שלא הופכים לבדם ל-root מלא (uid 0 + עקיפת SELinux), או שאין להם עדיין exploit פומבי מלא ל-Android.
+          מפורטים ב-<a href="https://github.com/unisocsu/nobootloader-root-toolkit/blob/main/docs/research-and-limited.md" target="_blank" rel="noopener">docs/research-and-limited.md</a>.
+        </p>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>מחקר / CVE</th><th>סוג</th><th>מה זה נותן / טווח</th><th>סטטוס</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><b>Bad Epoll</b> (CVE-2026-46242)</td>
+              <td>UAF ב-<code>eventpoll</code> (<code>ep_remove()</code> מול <code>__fput()</code>)</td>
+              <td>5.15.209 → &lt;5.16 · 6.1.175 → &lt;6.2 · 6.4 → &lt;6.18.33 · 6.19 → &lt;7.0.10</td>
+              <td><span class="chip warn">אין exploit ציבורי</span></td>
+            </tr>
+            <tr>
+              <td><b>Adreno KGSL</b> (CVE-2025-21479)</td>
+              <td>GPU micronode / SMMU → arbitrary physical R/W</td>
+              <td>Qualcomm Adreno 7xx: Quest 3/3S, iQOO Neo8, Legion Y700, REVVL 7 Pro 5G</td>
+              <td><span class="chip ok">פורטים קהילתיים</span> · תוקן יוני 2025</td>
+            </tr>
+            <tr>
+              <td><b>CVE-2026-21385</b></td>
+              <td>Qualcomm graphics integer overflow</td>
+              <td>נוצל in-the-wild · SPL 2026-03-05+</td>
+              <td><span class="chip bad">אין כלי root ציבורי</span></td>
+            </tr>
+            <tr>
+              <td><b>TLPE</b> (CVE-2026-49881)</td>
+              <td>באג לוגי ב-Telecom → קוד Java ב-<code>system_server</code></td>
+              <td>uid 1000 — לא root; שלב 1 ב-LSPromise · תוקן SPL 2026-09-01</td>
+              <td><span class="chip warn">שלב ביניים</span></td>
+            </tr>
+            <tr>
+              <td><b>CVE-2024-31317</b></td>
+              <td>Zygote command injection</td>
+              <td>Android 14 ומטה, SPL ≤ 2024-05-01 · uid 1000 / app UID</td>
+              <td><span class="chip bad">מתוקן</span></td>
+            </tr>
+            <tr>
+              <td><b>Magica</b></td>
+              <td>עקיפת seccomp כש-SELinux כבר permissive</td>
+              <td>Android 10–16 · משנה UID ל-app zygote</td>
+              <td><span class="chip warn">כלי המשך, לא אקספלויט</span></td>
+            </tr>
+            <tr>
+              <td><b>CVE-2026-143466</b></td>
+              <td>UAR variant (<code>IPV6_ADDRFORM</code> / pinet6)</td>
+              <td>תוקן ב-<code>31c5ea8a3296</code> · לא בשימוש ב-RebirthRoot</td>
+              <td><span class="chip info">מחקר</span></td>
+            </tr>
+            <tr>
+              <td><b>CVE-2026-43074</b></td>
+              <td>N-day של NebuSec</td>
+              <td>LPE על Linux ו-Android</td>
+              <td><span class="chip info">טרם נבדק לעומק</span></td>
+            </tr>
+            <tr>
+              <td><b>RIPMaliUtgard</b></td>
+              <td>Mali Utgard GPU LPE (prior art)</td>
+              <td>דרייבר Mali Utgard (r6p2+) · פברואר 2026</td>
+              <td><span class="chip info">מחקר</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="note info">
+        <span class="ico">ℹ️</span>
+        <div>
+          <strong>מחוץ להיקף (לשקיפות):</strong> כלים כמו <code>gbl_root_canoe</code>, <code>kaeru</code>, <code>fenrir</code>,
+          <code>mtkclient</code> ו-<code>oppo-mtk-fastboot-unlock</code> עוסקים בעקיפת bootloader / AVB / preloader — לא ב-root ללא פתיחת bootloader.
+        </div>
       </div>
     </div>
   </section>
@@ -229,18 +535,18 @@ make PROJECT=blazer-CP2A.260605.012</div>
       <div class="section-head" style="margin-top:3rem;">
         <div class="eyebrow">מחקרים פתוחים</div>
         <h2>N-day של NebuSec (2026)</h2>
-        <p>שני מחקרי LPE פתוחים ל-Linux ולאנדרואיד מתוך CyberMeowfia. טרם נבדקו לעומק עבור הפרויקט.</p>
+        <p>מחקרי LPE פתוחים ל-Linux ולאנדרואיד מתוך CyberMeowfia.</p>
       </div>
       <div class="table-wrap">
         <table>
-          <thead><tr><th>מחקר</th><th>טווח</th><th>קוד</th></tr></thead>
+          <thead><tr><th>מחקר</th><th>טווח</th><th>קוד / תיעוד</th></tr></thead>
           <tbody>
             <tr>
-              <td><b>CVE-2026-64560</b></td><td>LPE על Linux ו-Android</td>
-              <td><a href="https://github.com/NebuSec/CyberMeowfia/tree/main/security-research/Ndays/Android-CVE-2026-64560" target="_blank" rel="noopener">CyberMeowfia ↗</a></td>
+              <td><b>CVE-2026-64560</b></td><td>LPE על Linux ו-Android — יש שרשרת מחקרית ופורטים קהילתיים</td>
+              <td><a href="https://github.com/NebuSec/CyberMeowfia/tree/main/security-research/Ndays/Android-CVE-2026-64560" target="_blank" rel="noopener">CyberMeowfia ↗</a> · <a href="https://github.com/unisocsu/nobootloader-root-toolkit/blob/main/docs/cve-2026-64560.md" target="_blank" rel="noopener">תיעוד ←</a></td>
             </tr>
             <tr>
-              <td><b>CVE-2026-43074</b></td><td>LPE על Linux ו-Android</td>
+              <td><b>CVE-2026-43074</b></td><td>LPE על Linux ו-Android — טרם נבדק לעומק</td>
               <td><a href="https://github.com/NebuSec/CyberMeowfia/tree/main/security-research/Ndays/Android-CVE-2026-43074" target="_blank" rel="noopener">CyberMeowfia ↗</a></td>
             </tr>
           </tbody>
@@ -254,22 +560,135 @@ make PROJECT=blazer-CP2A.260605.012</div>
     <div class="wrap">
       <div class="section-head">
         <div class="eyebrow">קהילה</div>
-        <h2>פורטים קהילתיים ל-GhostLock</h2>
-        <p>כל פורט מכויל ל-kernel offsets של מכשיר ספציפי. פורט למכשיר אחד <strong>לא יעבוד</strong> על אחר — ובמקרה של offsets שגויים: kernel panic.</p>
+        <h2>פורטים, אפליקציות ומנהלי SU</h2>
+        <p>פורט מכויל ל-kernel offsets או ל-build של מכשיר ספציפי. פורט למכשיר אחד <strong>לא יעבוד</strong> על אחר — ובמקרה של offsets שגויים: kernel panic.</p>
+      </div>
+
+      <div class="subhead">
+        <h3>פורטים קהילתיים ל-GhostLock</h3>
+        <span>CVE-2026-43499 · 12 פרויקטים נבחרים</span>
       </div>
       <div class="ports">
         <a class="port" href="https://github.com/mobilehackinglab/ghostlock-a17" target="_blank" rel="noopener"><b>Galaxy A17 (SM-A175F)</b><span>Android 16 · 6.12 · מאומת על מכשיר</span></a>
         <a class="port" href="https://github.com/BuSung-dev/Root-My-Galaxy" target="_blank" rel="noopener"><b>מגוון Samsung — APK</b><span>אפליקציית התקנה חד-לחיצה + KernelSU</span></a>
         <a class="port" href="https://github.com/BuSung-dev/CVE-2026-43499-S25U" target="_blank" rel="noopener"><b>Galaxy S25 Ultra</b><span>פורט</span></a>
-        <a class="port" href="https://github.com/JoinChang/ghostlock-oneplus" target="_blank" rel="noopener"><b>OnePlus</b><span>פורט בסיסי</span></a>
+        <a class="port" href="https://github.com/JoinChang/ghostlock-oneplus" target="_blank" rel="noopener"><b>OnePlus / Xiaomi / OPPO</b><span>פורט</span></a>
         <a class="port" href="https://github.com/alltechdev/ghostlock-cve-2026-43499-4.19-k40" target="_blank" rel="noopener"><b>Redmi K40 (4.19)</b><span>Snapdragon 870 · LD_PRELOAD</span></a>
-        <a class="port" href="https://github.com/R0rt1z2/GhostLock" target="_blank" rel="noopener"><b>Amazon Fire TV 4K Max</b><span>temp root</span></a>
+        <a class="port" href="https://github.com/R0rt1z2/GhostLock" target="_blank" rel="noopener"><b>Amazon Fire TV 4K Max / TCL</b><span>temp root</span></a>
         <a class="port" href="https://github.com/k-o-n-t-o-r/ghostlock-sabrina" target="_blank" rel="noopener"><b>Chromecast (sabrina)</b><span>פורט</span></a>
         <a class="port" href="https://github.com/anVzdGFtb25/GhostLock-Honor90-REA-AN00" target="_blank" rel="noopener"><b>Honor 90 (REA-AN00)</b><span>MagicOS 9 · KernelSU LKM loader</span></a>
+        <a class="port" href="https://github.com/zxsos/root-my-s23" target="_blank" rel="noopener"><b>Galaxy S23 (SM-S9110)</b><span>boot-time re-arm</span></a>
+        <a class="port" href="https://github.com/tw0m8/oppo-jailbreak" target="_blank" rel="noopener"><b>OPPO Find X8s (PKT110)</b><span>פורט</span></a>
+        <a class="port" href="https://github.com/xiaohj233/ghostlock-x200-root" target="_blank" rel="noopener"><b>vivo X200 (PD2415)</b><span>פורט</span></a>
+        <a class="port" href="https://github.com/alex193a/Root-My-Pixel" target="_blank" rel="noopener"><b>Pixel 6–11</b><span>Shizuku</span></a>
       </div>
+
+      <div class="subhead">
+        <h3>DirtyFrag / DirtyWrap / LSPrivilege</h3>
+        <span>CVE-2026-43284 · CVE-2026-145930 · אפליקציות ואקוסיסטם</span>
+      </div>
+      <div class="ports">
+        <a class="port" href="https://github.com/YuKongA/ghostlock-app" target="_blank" rel="noopener"><b>LSPrivilege (ghostlock-app)</b><span>GhostLock + DirtyWrap backend (ניסיוני) · פרופילים מ-OTA/boot.img · ~3.6k★</span></a>
+        <a class="port" href="https://github.com/mitschud/DirtyFrag" target="_blank" rel="noopener"><b>DirtyFrag</b><span>אפליקציה Samsung-first · v1.19 · 8 מודולי KMI · KernelSU integration</span></a>
+        <a class="port" href="https://github.com/diabl0w/DFRoot" target="_blank" rel="noopener"><b>DFRoot</b><span>upstream של DirtyFrag · manager-agnostic · Start on Boot · auto soft reboot</span></a>
+        <a class="port" href="https://github.com/polygraphene/DFReroot" target="_blank" rel="noopener"><b>DFReroot</b><span>שלב שני קבוע · Galaxy S26 / One UI 8.5 · דורש temp-root</span></a>
+        <a class="port" href="https://github.com/combeng6th/DirtyInit" target="_blank" rel="noopener"><b>DirtyInit</b><span>unix socket מה-init namespace · ADB relay</span></a>
+        <a class="port" href="https://github.com/LSPosed/LSPromise" target="_blank" rel="noopener"><b>LSPromise</b><span>CVE-2026-49881 + DirtyFrag · Pixel 10 Android 17</span></a>
+        <a class="port" href="https://github.com/HoneyWhiteCloud/DirtyWrap-Android" target="_blank" rel="noopener"><b>DirtyWrap-Android</b><span>בינארי יחיד · OnePlus CPH2653 (A16, 6.6.144)</span></a>
+        <a class="port" href="https://github.com/VoidInTheShell/DWRoot" target="_blank" rel="noopener"><b>DWRoot</b><span>אפליקציה + CLI + GUI · DirtyWrap / DirtyFrag אוטומטי · OPPO PKB110 (A17)</span></a>
+        <a class="port" href="https://github.com/snothin/GhostSam" target="_blank" rel="noopener"><b>GhostSam</b><span>GhostLock + DirtyFrag · Galaxy S22/S26/Z Fold8 · ADB</span></a>
+        <a class="port" href="https://github.com/DONGDERS/DirtyFalg-vr" target="_blank" rel="noopener"><b>DirtyFalg-vr</b><span>vivo / iQOO · vr.ko · tracepoint disarm</span></a>
+        <a class="port" href="https://github.com/shangu2003/SamsungRootKit" target="_blank" rel="noopener"><b>SamsungRootKit</b><span>DirtyFrag + GhostLock + DFReroot · ארגז כלים אופליין</span></a>
+        <a class="port" href="https://github.com/RemiPelloux/GalaxyCrash" target="_blank" rel="noopener"><b>GalaxyCrash</b><span>fork של DirtyFrag מותאם ל-Samsung</span></a>
+      </div>
+
+      <div class="subhead">
+        <h3>CVE-2026-98260</h3>
+        <span>POSIX CPU timer UAF · פרויקטים נבחרים</span>
+      </div>
+      <div class="ports">
+        <a class="port" href="https://github.com/YuKongA/CVE-2026-98260" target="_blank" rel="noopener"><b>YuKongA/CVE-2026-98260</b><span>4 builds (6.1.138 / 6.6.118 / 6.12.69 ×2) · CLI + extractor (Rust)</span></a>
+        <a class="port" href="https://github.com/Dream-Rainy/CVE-2026-98260" target="_blank" rel="noopener"><b>Dream-Rainy/CVE-2026-98260</b><span>Xiaomi 17 (pudding, 6.12.69) · מאומת על חומרה</span></a>
+        <a class="port" href="https://github.com/woshigenm/CVE-2026-98260" target="_blank" rel="noopener"><b>woshigenm/CVE-2026-98260</b><span>Honor MagicPad3 Pro (YLP-W00, 6.12.38) · PoC / EXP + KernelSU</span></a>
+        <a class="port" href="https://github.com/okk30721-cell/cve-2026-98260-ksu" target="_blank" rel="noopener"><b>okk30721-cell/cve-2026-98260-ksu</b><span>iQOO Z9 Turbo (V2352A, 6.1.145) · אפליקציה + Shizuku</span></a>
+        <a class="port" href="https://github.com/kpgc10kai/Shark" target="_blank" rel="noopener"><b>Shark</b><span>OnePlus / OPPO / Realme / Xiaomi · one-tap · 7 מנהלים</span></a>
+        <a class="port" href="https://github.com/MocLG/Time-My-Galaxy" target="_blank" rel="noopener"><b>Time-My-Galaxy</b><span>Samsung per-build · DirtyFrag fallback</span></a>
+        <a class="port" href="https://github.com/yoro1836/SamTimer" target="_blank" rel="noopener"><b>SamTimer</b><span>Samsung (SM-S921N 6.1.162 וכו') · Shizuku · KernelSU-Next</span></a>
+        <a class="port" href="https://github.com/NanoTurtle1145/root-my-s24" target="_blank" rel="noopener"><b>RootMyS24</b><span>Galaxy S24 / Z Flip6 / Fold6 · GhostLock + 98260</span></a>
+        <a class="port" href="https://github.com/starriv/CVE-2026-98260-Xiaomi-17-Pro-Max" target="_blank" rel="noopener"><b>Xiaomi 17 Pro Max</b><span>HyperOS 4.0.4–4.0.6</span></a>
+        <a class="port" href="https://github.com/ChaYeWuu/prague-CVE-2026-98260-OS4.0" target="_blank" rel="noopener"><b>REDMI K90 Max (prague)</b><span>OS 4.0.5.0</span></a>
+        <a class="port" href="https://github.com/AzirX1337/CVE-2026-98260-OnePlus16-PYB110-Jailbreak" target="_blank" rel="noopener"><b>OnePlus 16 (PYB110)</b><span>6.18.21 · KernelSU / FinaSU</span></a>
+        <a class="port" href="https://github.com/feiman55/CVE-2026-98260-GhostKey" target="_blank" rel="noopener"><b>GhostKey</b><span>Samsung (exact uname -r profiles) · Shizuku + NDK app</span></a>
+      </div>
+
+      <div class="subhead">
+        <h3>CVE-2026-99491</h3>
+        <span>wacom HID UAF דרך /dev/uhid</span>
+      </div>
+      <div class="ports">
+        <a class="port" href="https://github.com/Yunnijian/CVE-2026-99491" target="_blank" rel="noopener"><b>Yunnijian/CVE-2026-99491</b><span>OnePlus 16 (6.18.21) / iQOO 15 (6.12.58) · מאומת · k61821w</span></a>
+        <a class="port" href="https://github.com/woshigenm/CVE-2026-99491" target="_blank" rel="noopener"><b>woshigenm/CVE-2026-99491</b><span>Redmi K70 vermeer (5.15.178) · הפורט המקורי</span></a>
+        <a class="port" href="https://github.com/aapplle/uhidroot" target="_blank" rel="noopener"><b>uhidroot</b><span>OPPO / OnePlus / realme (35 builds) · אפליקציה · כיול boot.img</span></a>
+        <a class="port" href="https://github.com/jonrazta89/1Root-S26" target="_blank" rel="noopener"><b>1Root-S26</b><span>Samsung (S26 / S25 / S24 / A-series / tablets) · 98260 + 99491 · Shizuku + OneSU</span></a>
+      </div>
+
+      <div class="subhead">
+        <h3>CVE-2026-64560</h3>
+        <span>POSIX CPU timer — non-leader exec race</span>
+      </div>
+      <div class="ports">
+        <a class="port" href="https://github.com/villager1314/CVE-2026-64560-Analysis" target="_blank" rel="noopener"><b>villager1314 — Analysis</b><span>PoC trigger + ניתוח · לא exploit מלא</span></a>
+        <a class="port" href="https://github.com/NebuSec/CyberMeowfia/tree/main/security-research/Ndays/Android-CVE-2026-64560" target="_blank" rel="noopener"><b>NebuSec — N-day</b><span>Android-CVE-2026-64560 · מחקר פתוח</span></a>
+        <a class="port" href="https://github.com/Feng1586/CVE-2026-64560-public" target="_blank" rel="noopener"><b>Feng1586 — public</b><span>Xiaomi 18 Pro (M610BB, 6.18.21) · שרשרת staged (לא one-click)</span></a>
+        <a class="port" href="https://github.com/feiguang-ai/plz110-6.12.69-cve-2026-64560-ksu" target="_blank" rel="noopener"><b>OnePlus 15T (PLZ110)</b><span>6.12.69 · temp root + KernelSU</span></a>
+        <a class="port" href="https://github.com/qingle009/opace6-cve-2026-64560" target="_blank" rel="noopener"><b>OnePlus Ace 6</b><span>פורט מאומת</span></a>
+        <a class="port" href="https://github.com/quyicheng03-boop/xiaomi15-dada-cve-2026-64560" target="_blank" rel="noopener"><b>Xiaomi 15 (dada)</b><span>build OS 4.0.0.8</span></a>
+        <a class="port" href="https://github.com/a23bc/op13-cve-2026-64560" target="_blank" rel="noopener"><b>OnePlus 13</b><span>פורט</span></a>
+        <a class="port" href="https://github.com/Become-ILLUSORY/cve-2026-64560-a16" target="_blank" rel="noopener"><b>realme RMX5010</b><span>Android 16 · SM8750 · כלי Go</span></a>
+        <a class="port" href="https://github.com/youssefnoser/opd2415-6.6.118-cve-2026-64560-ksu" target="_blank" rel="noopener"><b>OnePlus Pad 3 (OPD2415)</b><span>6.6.118 · ניסיוני</span></a>
+        <a class="port" href="https://github.com/totsiaw/cve-2026-64560-rmx6699" target="_blank" rel="noopener"><b>realme RMX6699</b><span>Android 17 · 6.6.118</span></a>
+      </div>
+
+      <div class="subhead">
+        <h3>Adreno · Mali Utgard · UAR</h3>
+        <span>CVE-2025-21479 · Mali-400 · CVE-2026-143204</span>
+      </div>
+      <div class="ports">
+        <a class="port" href="https://github.com/zhuowei/cheese" target="_blank" rel="noopener"><b>zhuowei/cheese</b><span>Adreno CVE-2025-21479 · Meta Quest 3 / 3S · PoC מקורי</span></a>
+        <a class="port" href="https://github.com/Qingizi7/cve-2025-21479_iqooneo8" target="_blank" rel="noopener"><b>iQOO Neo8 (SM8475)</b><span>5.10.198 · arbitrary physical R/W → root shell</span></a>
+        <a class="port" href="https://github.com/longg66/cve-2025-21479_iqooneo7speed" target="_blank" rel="noopener"><b>iQOO Neo7 竞速版</b><span>פורט Adreno</span></a>
+        <a class="port" href="https://github.com/xjoker/lenovo_y700_tb320fc_on_CVE-2025-21479" target="_blank" rel="noopener"><b>Lenovo Legion Y700 (TB320FC)</b><span>פורט Adreno</span></a>
+        <a class="port" href="https://github.com/dametria/revvl7pro5g-root" target="_blank" rel="noopener"><b>T-Mobile REVVL 7 Pro 5G</b><span>SM6450 · פורט Adreno</span></a>
+        <a class="port" href="https://github.com/CamsShaft/SELinux-Permissive-Only-CVE-2025-21479" target="_blank" rel="noopener"><b>SELinux-Permissive-Only</b><span>Samsung Snapdragon · גרסת SELinux-permissive</span></a>
+        <a class="port" href="https://github.com/Yeuoly/mitv4-utgard-lpe" target="_blank" rel="noopener"><b>mitv4-utgard-lpe</b><span>Xiaomi MiTV4 (S905L2, Android 6) · Mali Utgard LPE · מאומת</span></a>
+        <a class="port" href="https://github.com/lr-m/RIPMaliUtgard" target="_blank" rel="noopener"><b>RIPMaliUtgard</b><span>Mali Utgard · prior art (פברואר 2026)</span></a>
+        <a class="port" href="https://github.com/xplicit-dev/RebirthRoot" target="_blank" rel="noopener"><b>RebirthRoot</b><span>Nothing Phone 2 (A16, 5.10.252) · UAR · דורש Shizuku</span></a>
+        <a class="port" href="https://github.com/xplicit-dev/CVE-2026-143204-UAR-Android" target="_blank" rel="noopener"><b>CVE-2026-143204-UAR-Android</b><span>תבנית פורטינג · kernel_params.h (לא רצה כמות שהיא)</span></a>
+      </div>
+
+      <div class="subhead">
+        <h3>מנהלי SU ותשתית</h3>
+        <span>השלב שאחרי ה-root הזמני</span>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>כלי</th><th>תפקיד</th><th>הערה</th></tr></thead>
+          <tbody>
+            <tr><td><b>Shizuku</b></td><td>גשר API עם הרשאת shell (uid 2000)</td><td>לא root · דרוש ל-RebirthRoot, uhidroot, 1Root-S26, Root-My-Pixel ועוד</td></tr>
+            <tr><td><b>KernelSU · KernelSU-Next · SukiSU Nova · BakaSU · KowSU</b></td><td>מנהלי SU מבוססי קרנל</td><td>רוב השרשראות מסתיימות ב-<code>ksud late-load</code>; דורש <code>libksud.so</code></td></tr>
+            <tr><td><b>diabl0w/KernelSU</b></td><td>KernelSU מותאם ל-Samsung</td><td>חובה עבור DirtyFrag ב-Samsung</td></tr>
+            <tr><td><b>APatch</b></td><td>manager מבוסס KernelPatch</td><td>נתמך חלקית (למשל LSPrivilege)</td></tr>
+          </tbody>
+        </table>
+      </div>
+
       <div class="note">
         <span class="ico">⚠️</span>
-        <div><strong>פורטים לא רשמיים.</strong> לא כולם מאומתים — העדף מקורות עם הוכחות root וקהילה פעילה (NebuSec, mobilehackinglab, BuSung).</div>
+        <div>
+          <strong>פורטים לא רשמיים.</strong> לא כולם מאומתים — חלקם מסומנים unverified/experimental בריפו המקור.
+          העדף מקורות עם הוכחות root וקהילה פעילה, ובדוק את גרסת ה-<code>uname -r</code> המדויקת.
+          הרשימה המלאה (60+) עם הערות נמצאת ב-<a href="https://github.com/unisocsu/nobootloader-root-toolkit/blob/main/TOOLS.md" target="_blank" rel="noopener">TOOLS.md ↗</a>.
+        </div>
       </div>
     </div>
   </section>
@@ -285,6 +704,10 @@ make PROJECT=blazer-CP2A.260605.012</div>
     <nav>
       <a href="https://github.com/unisocsu/nobootloader-root-toolkit" target="_blank" rel="noopener">GitHub ↗</a>
       <a href="https://github.com/unisocsu/nobootloader-root-toolkit/blob/main/TOOLS.md" target="_blank" rel="noopener">TOOLS.md ↗</a>
+      <a href="https://github.com/mitschud/DirtyFrag" target="_blank" rel="noopener">DirtyFrag ↗</a>
+      <a href="https://github.com/xplicit-dev/RebirthRoot" target="_blank" rel="noopener">RebirthRoot ↗</a>
+      <a href="https://github.com/Yunnijian/CVE-2026-99491" target="_blank" rel="noopener">CVE-2026-99491 ↗</a>
+      <a href="https://github.com/villager1314/CVE-2026-64560-Analysis" target="_blank" rel="noopener">CVE-2026-64560 ↗</a>
       <a href="https://nebusec.ai/research/ionstack-part-3/" target="_blank" rel="noopener">NebuSec ↗</a>
       <a href="https://github.com/Skorpion96/unisoc-su" target="_blank" rel="noopener">unisoc-su ↗</a>
       <a href="https://github.com/pikpikcu/mtk-su" target="_blank" rel="noopener">mtk-su ↗</a>

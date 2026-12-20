@@ -6,6 +6,7 @@
 - 💻 **ריפו:** https://github.com/unisocsu/nobootloader-root-toolkit
 
 > **סטטוס הפרויקט:** עבודה בתהליך. הרשימה נבנית בהדרגה; כל ערך מתועד בקובץ נפרד עם מקור, תנאי תאימות ומדריך שימוש.
+> **עודכן 2026-12-20:** נוספו DirtyFrag/DFRoot, DirtyWrap/DWRoot, RebirthRoot (UAR), CVE-2026-98260, CVE-2026-99491 (+98499), CVE-2026-64560, MiTV4 Utgard LPE ומדור [מחקרים וכלים מוגבלים](docs/research-and-limited.md).
 
 ---
 
@@ -26,10 +27,10 @@
 
 | גישה | תיאור |
 |---|---|
-| **אקספלויט בקרנל** | ניצול חולשת UAF / OOB בקרנל כדי להשיג קריאה/כתיבה ולשנות `cred` |
-| **אקספלויט בדרייבר יצרן** | ניצול דרייברים ספציפיים ל-MediaTek / Unisoc / Qualcomm |
+| **אקספלויט בקרנל** | ניצול חולשת UAF / OOB / page-cache write בקרנל כדי להשיג קריאה/כתיבה, לשנות `cred` ולהעביר את SELinux ל-Permissive |
+| **אקספלויט בדרייבר יצרן** | ניצול דרייברים ספציפיים ל-MediaTek / Unisoc / Qualcomm / Mali |
 | **ממשק יצרן לא מאובטח** | שירות או socket שרץ כ-root וחושף הרצת פקודות |
-| **temp-root → Magisk/KernelSU** | root זמני שמשמש להתקנת פתרון קבוע בלי unlock |
+| **temp-root → KernelSU / LKM** | root זמני (לרוב דרך page-cache write או UAF) שמשמש לטעינת מודול KernelSU לא חתום (`ksud late-load`) ולפתרון עמיד יותר |
 
 ---
 
@@ -37,11 +38,18 @@
 
 | # | כלי | קטגוריה | צ'יפסט / טווח | סטטוס | תיעוד |
 |---|---|---|---|---|---|
-| 1 | **mtk-su** | אקספלויט דרייבר יצרן | MediaTek | תלוי פאץ' בטחוני | [docs/mtk-su.md](docs/mtk-su.md) |
+| 1 | **mtk-su** | אקספלויט דרייבר יצרן | MediaTek (2019) | תלוי פאץ' בטחוני | [docs/mtk-su.md](docs/mtk-su.md) |
 | 2 | **unisoc-su** | ממשק יצרן לא מאובטח (CVE-2025-31710) | Unisoc, עד אנדרואיד 13 | חסום מאנדרואיד 14 | [docs/unisoc-su.md](docs/unisoc-su.md) |
-| 3 | **GhostLock (CVE-2026-43499)** | אקספלויט בקרנל (futex-PI UAF) | כל קרנל 2.6.39–7.1 עם `CONFIG_FUTEX_PI=y` | exploit פומבי מלא; תוקן בקרנלים עדכניים | [docs/cve-2026-43499-ghostlock.md](docs/cve-2026-43499-ghostlock.md) |
+| 3 | **GhostLock (CVE-2026-43499)** | UAF ב-futex-PI (`remove_waiter`) | קרנל Linux 2.6.39–7.1 עם `CONFIG_FUTEX_PI=y` | exploit פומבי מלא; תוקן בקרנלים עדכניים | [docs/cve-2026-43499-ghostlock.md](docs/cve-2026-43499-ghostlock.md) |
+| 4 | **DirtyFrag / DFRoot (CVE-2026-43284)** | page-cache write דרך XFRM/ESP (AES-CBC) | קרנלים פגיעים; Samsung-first + פורטים ל-OPPO/OnePlus/Xiaomi/vivo | פעיל (DirtyFrag v1.19); 8 מודולי KMI | [docs/dirtyfrag.md](docs/dirtyfrag.md) |
+| 5 | **DirtyWrap / DWRoot (CVE-2026-145930)** | page-cache write דרך kTLS (`sk_msg_clone`) | דורש `CONFIG_TLS`; נבדק על OnePlus CPH2653 ו-OPPO PKB110 | DWRoot בוחר אוטומטית DirtyWrap / DirtyFrag | [docs/dirtywrap.md](docs/dirtywrap.md) |
+| 6 | **RebirthRoot (CVE-2026-143204 — UAR)** | UAF ב-TCP/IP (Use-After-Rebirth) | Nothing Phone 2 (Android 16, 5.10.252) | v1.1; דורש Shizuku | [docs/rebirthroot.md](docs/rebirthroot.md) |
+| 7 | **CVE-2026-98260** | UAF ב-POSIX CPU timers → `rb_erase()` zero-write | GKI 5.10–6.18, התאמה לפי build | פורטים מאומתים (Xiaomi 17, iQOO Z9 Turbo ועוד) | [docs/cve-2026-98260.md](docs/cve-2026-98260.md) |
+| 8 | **CVE-2026-99491 (+ CVE-2026-98499)** | UAF ב-wacom HID דרך `/dev/uhid` | GKI 5.15–6.18, התאמה לפי build | מאומת על OnePlus 16 / iQOO 15 / Redmi K70 | [docs/cve-2026-99491.md](docs/cve-2026-99491.md) |
+| 9 | **CVE-2026-64560** | UAF ב-POSIX CPU timers — non-leader `exec()` race | Linux 5.7+ עד תיקוני 2026-08 | PoC trigger ציבורי + פורטים קהילתיים | [docs/cve-2026-64560.md](docs/cve-2026-64560.md) |
+| 10 | **MiTV4 / Amlogic Utgard LPE** (ללא CVE) | GPU DMA write (Mali-400) | Xiaomi MiTV4, Android 6.0.1, Linux 3.14.29 | מאומת על חומרה; מתקין `su` ב-`/system` | [docs/mitv4-utgard-lpe.md](docs/mitv4-utgard-lpe.md) |
 
-בנוסף ב-[TOOLS.md](TOOLS.md): **7 אקספלויטים היסטוריים** (Towelroot, Dirty COW, Dirty Pipe, CVE-2019-2215 ועוד) ושני **מחקרי N-day פתוחים** של NebuSec (CVE-2026-64560, CVE-2026-43074).
+בנוסף ב-[TOOLS.md](TOOLS.md): טבלאות תאימות וגרסאות מתוקנות, **60+ פורטים ואפליקציות קהילתיות** (DirtyFrag, 98260, 99491, 64560, Adreno, GhostLock), **7 אקספלויטים היסטוריים** (Towelroot, Dirty COW, Dirty Pipe, CVE-2019-2215 ועוד) ומדור [מחקרים וכלים מוגבלים](docs/research-and-limited.md) — Bad Epoll (CVE-2026-46242), Adreno KGSL (CVE-2025-21479), CVE-2026-49881, Zygote (CVE-2024-31317), Magica, CVE-2026-21385, UAR variant (CVE-2026-143466) ועוד.
 
 ---
 
@@ -49,14 +57,22 @@
 
 ```
 .
-├── README.md              ← אתה כאן
-├── TOOLS.md               ← טבלת מאסטר מלאה + היסטוריה + פורטים
+├── README.md                          ← אתה כאן
+├── TOOLS.md                           ← טבלת מאסטר מלאה + פורטים + היסטוריה
 └── docs/
-    ├── index.html         ← אתר GitHub Pages
+    ├── index.html                     ← אתר GitHub Pages
     ├── style.css
     ├── mtk-su.md
     ├── unisoc-su.md
-    └── cve-2026-43499-ghostlock.md
+    ├── cve-2026-43499-ghostlock.md
+    ├── dirtyfrag.md                   ← DirtyFrag / DFRoot / DFReroot / DirtyInit / LSPromise
+    ├── dirtywrap.md                   ← DirtyWrap / DWRoot / LSPrivilege
+    ├── rebirthroot.md                 ← CVE-2026-143204 (UAR)
+    ├── cve-2026-98260.md
+    ├── cve-2026-99491.md              ← CVE-2026-99491 + CVE-2026-98499
+    ├── cve-2026-64560.md
+    ├── mitv4-utgard-lpe.md
+    └── research-and-limited.md        ← Bad Epoll, Adreno, TLPE, Zygote, Magica ועוד
 ```
 
 ---
@@ -65,8 +81,8 @@
 
 כל קובץ תיעוד בנוי לפי אותו מבנה:
 
-1. **מזהה** — שם, מקור, קטגוריה
-2. **תאימות** — צ'יפסט, גרסאות אנדרואיד/קרנל, תנאי סף
+1. **מזהה** — שם, מקור, קטגוריה, CVE
+2. **תאימות** — צ'יפסט, גרסאות אנדרואיד/קרנל, תנאי סף, גרסה מתוקנת
 3. **איך זה עובד** — מנגנון הניצול ברמה טכנית
 4. **מדריך שימוש** — שלבים מדויקים
 5. **מגבלות וסיכונים**
@@ -80,3 +96,11 @@
 - [NebuSec/CyberMeowfia](https://github.com/NebuSec/CyberMeowfia)
 - [Skorpion96/unisoc-su](https://github.com/Skorpion96/unisoc-su)
 - [pikpikcu/mtk-su](https://github.com/pikpikcu/mtk-su)
+- [mitschud/DirtyFrag](https://github.com/mitschud/DirtyFrag) · [diabl0w/DFRoot](https://github.com/diabl0w/DFRoot) · [V4bel/dirtyfrag](https://github.com/V4bel/dirtyfrag)
+- [agus.red/DirtyWrap](https://agus.red/DirtyWrap) · [HoneyWhiteCloud/DirtyWrap-Android](https://github.com/HoneyWhiteCloud/DirtyWrap-Android) · [VoidInTheShell/DWRoot](https://github.com/VoidInTheShell/DWRoot)
+- [xplicit-dev/RebirthRoot](https://github.com/xplicit-dev/RebirthRoot) · [V4bel/UAR](https://github.com/V4bel/UAR)
+- [YuKongA/CVE-2026-98260](https://github.com/YuKongA/CVE-2026-98260) · [Dream-Rainy/CVE-2026-98260](https://github.com/Dream-Rainy/CVE-2026-98260)
+- [Yunnijian/CVE-2026-99491](https://github.com/Yunnijian/CVE-2026-99491) · [woshigenm/CVE-2026-99491](https://github.com/woshigenm/CVE-2026-99491) · [aapplle/uhidroot](https://github.com/aapplle/uhidroot)
+- [villager1314/CVE-2026-64560-Analysis](https://github.com/villager1314/CVE-2026-64560-Analysis) · [Feng1586/CVE-2026-64560-public](https://github.com/Feng1586/CVE-2026-64560-public)
+- [Yeuoly/mitv4-utgard-lpe](https://github.com/Yeuoly/mitv4-utgard-lpe) · [lr-m/RIPMaliUtgard](https://github.com/lr-m/RIPMaliUtgard)
+- [fynks/awesome-temporary-root](https://github.com/fynks/awesome-temporary-root)
