@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="אוסף מתועד של כלים, אקספלויטים ומחקרים להשגת ROOT באנדרואיד ללא פתיחת bootloader.">
+  <title>No-Bootloader Root Toolkit — ROOT בלי לפתוח bootloader</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header class="site-header">
+  <div class="wrap">
+    <a class="brand" href="#top">No-Bootloader <span>Root Toolkit</span></a>
+    <nav>
+      <a href="#approach">גישות</a>
+      <a href="#tools">כלים</a>
+      <a href="#legacy">היסטוריה</a>
+      <a href="#ports">פורטים</a>
+      <a class="gh" href="https://github.com/unisocsu/nobootloader-root-toolkit" target="_blank" rel="noopener">GitHub ↗</a>
+    </nav>
+  </div>
+</header>
+
+<main id="top">
+
+  <!-- ================= HERO ================= -->
+  <section class="hero">
+    <div class="wrap">
+      <span class="pill"><span class="dot"></span> אוסף מתועד · מתעדכן</span>
+      <h1>ROOT באנדרואיד<br><em>בלי לפתוח Bootloader</em></h1>
+      <p class="lead">
+        כלים, אקספלויטים ומחקרים שמשיגים הרשאות root דרך חולשות קרנל, דרייברים וממשקי יצרן —
+        ללא <code>fastboot oem unlock</code> וללא מחיקת המכשיר.
+      </p>
+      <div class="actions">
+        <a class="btn btn-primary" href="#tools">לרשימת הכלים</a>
+        <a class="btn btn-ghost" href="https://github.com/unisocsu/nobootloader-root-toolkit" target="_blank" rel="noopener">לריפו ב-GitHub ↗</a>
+      </div>
+
+      <div class="stats">
+        <div class="stat"><b>3</b><span>כלים מתועדים לעומק</span></div>
+        <div class="stat"><b>8</b><span>פורטים קהילתיים ל-GhostLock</span></div>
+        <div class="stat"><b>7</b><span>אקספלויטים היסטוריים</span></div>
+        <div class="stat"><b>Android 17</b><span>ה-root הפומבי הראשון</span></div>
+      </div>
+
+      <div class="note">
+        <span class="ico">⚠️</span>
+        <div>
+          <strong>למחקר אבטחה, לימוד ובדיקה על מכשירים שבבעלותך בלבד.</strong>
+          שימוש בכלי root עלול לגרום לאובדן נתונים, bootloop או brick מלא. אין אחריות לכל נזק.
+          שימוש על מכשיר שאינו שלך מהווה עבירה פלילית. גבה לפני שאתה נוגע במשהו.
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= APPROACH ================= -->
+  <section id="approach">
+    <div class="wrap">
+      <div class="section-head">
+        <div class="eyebrow">איך זה עובד</div>
+        <h2>ארבע דרכים לעקוף את ה-bootloader</h2>
+        <p>רוב שיטות ה-root דורשות unlock שמוחק את המכשיר. השיטות כאן עוקפות את הצורך הזה באחת מארבע דרכים:</p>
+      </div>
+      <div class="approach">
+        <div class="box">
+          <div class="num">01</div>
+          <h3>אקספלויט בקרנל</h3>
+          <p>ניצול חולשת UAF / OOB בקרנל כדי להשיג קריאה/כתיבה ולשנות <code>cred</code> — כמו GhostLock.</p>
+        </div>
+        <div class="box">
+          <div class="num">02</div>
+          <h3>דרייבר יצרן</h3>
+          <p>ניצול חולשה בדרייבר ספציפי ל-MediaTek / Unisoc / Qualcomm — כמו mtk-su.</p>
+        </div>
+        <div class="box">
+          <div class="num">03</div>
+          <h3>ממשק יצרן לא מאובטח</h3>
+          <p>שירות או socket שרץ כ-root וחושף הרצת פקודות — כמו unisoc-su.</p>
+        </div>
+        <div class="box">
+          <div class="num">04</div>
+          <h3>temp-root → KSU</h3>
+          <p>root זמני שמשמש כנקודת קפיצה להתקנת KernelSU / פתרון קבוע בלי unlock.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= TOOLS ================= -->
+  <section id="tools">
+    <div class="wrap">
+      <div class="section-head">
+        <div class="eyebrow">הרשימה</div>
+        <h2>כלים מתועדים</h2>
+        <p>כל כלי מתועד בקובץ נפרד עם מקור, תנאי תאימות, מנגנון טכני ומדריך שימוש.</p>
+      </div>
+
+      <!-- GhostLock -->
+      <article class="tool">
+        <div class="tool-head">
+          <h3>GhostLock — CVE-2026-43499</h3>
+          <div class="chips">
+            <span class="chip info">אקספלויט קרנל</span>
+            <span class="chip ok">exploit מלא פומבי</span>
+            <span class="chip warn">CVSS 7.8</span>
+          </div>
+        </div>
+        <p class="sub">futex-PI Use-After-Free · Linux 2.6.39 – 7.1 · עד אנדרואיד 17</p>
+        <p class="desc">
+          UAF ב-<code>remove_waiter()</code> משאיר <code>rt_mutex_waiter</code> תלוי על ה-stack.
+          משם: stack reclaim → arbitrary R/W → patch <code>cred</code> + כיבוי SELinux.
+          עוקף kCFI, KPTI ו-KASLR. זהו ה-root הפומבי הראשון לאנדרואיד 17.
+        </p>
+        <div class="kv">
+          <div><b>צ'יפסט</b><span>כל קרנל Linux עם <code>CONFIG_FUTEX_PI=y</code></span></div>
+          <div><b>תוקן ב</b><span>6.1.175 · 6.6.140 · 6.12.86 · 6.18.27 · 7.0.4</span></div>
+          <div><b>חיסרון</b><span>הסתברותי · offsets לכל מכשיר · סיכון panic</span></div>
+          <div><b>מקור</b><span>NebuSec / CyberMeowfia</span></div>
+        </div>
+        <div class="code-block">git clone https://github.com/NebuSec/CyberMeowfia
+cd CyberMeowfia/IonStack/CVE-2026-43499/exploit
+make list-projects
+make PROJECT=blazer-CP2A.260605.012</div>
+        <a class="more" href="https://github.com/unisocsu/nobootloader-root-toolkit/blob/main/docs/cve-2026-43499-ghostlock.md" target="_blank" rel="noopener">תיעוד מלא + מדריך שימוש ←</a>
+      </article>
+
+      <!-- unisoc-su -->
+      <article class="tool">
+        <div class="tool-head">
+          <h3>unisoc-su</h3>
+          <div class="chips">
+            <span class="chip info">ממשק יצרן לא מאובטח</span>
+            <span class="chip ok">עובד על מכשירים לא מתוקנים</span>
+            <span class="chip bad">עד אנדרואיד 13</span>
+          </div>
+        </div>
+        <p class="sub">CVE-2025-31710 · Unisoc / Spreadtrum</p>
+        <p class="desc">
+          ניצול <code>com.sprd.engineermode</code> כדי להתחבר ל-socket <code>cmd_skt</code> של השירות
+          <code>cmd_services</code> שרץ כ-root. מאנדרואיד 14 הוסר <code>sharedUserId</code> ולכן SELinux חוסם.
+        </p>
+        <div class="kv">
+          <div><b>צ'יפסט</b><span>Unisoc / Spreadtrum</span></div>
+          <div><b>יתרון</b><span>יש מסלול אופליין ללא adb / שיזוקו</span></div>
+          <div><b>חיסרון</b><span>תהליך רב-שלבי · תזמון קריטי · SELinux נשאר enforcing</span></div>
+          <div><b>מקור</b><span>Skorpion96/unisoc-su</span></div>
+        </div>
+        <a class="more" href="https://github.com/unisocsu/nobootloader-root-toolkit/blob/main/docs/unisoc-su.md" target="_blank" rel="noopener">תיעוד מלא + מדריך שימוש ←</a>
+      </article>
+
+      <!-- mtk-su -->
+      <article class="tool">
+        <div class="tool-head">
+          <h3>mtk-su</h3>
+          <div class="chips">
+            <span class="chip info">אקספלויט דרייבר</span>
+            <span class="chip warn">היסטורי (2019)</span>
+          </div>
+        </div>
+        <p class="sub">MediaTek MT67xx / MT816x / MT817x / MT8183 · r20</p>
+        <p class="desc">
+          בינארי יחיד שמנצל חולשה בעיצוב התוכנה של MediaTek להעלאת ה-shell ל-root זמני —
+          "כמו להריץ su, בלי להתקין su". במכשירים מסוימים שימש כנקודת קפיצה ל-root קבוע.
+        </p>
+        <div class="kv">
+          <div><b>צ'יפסט</b><span>MediaTek 64-bit / 32-bit</span></div>
+          <div><b>דרישות</b><span>ADB או טרמינל · קרנל לא מוקשח</span></div>
+          <div><b>חיסרון</b><span>רלוונטי בעיקר ל-2019 ומטה · מתוקן ב-FW חדשים</span></div>
+          <div><b>מקור</b><span>pikpikcu/mtk-su</span></div>
+        </div>
+        <a class="more" href="https://github.com/unisocsu/nobootloader-root-toolkit/blob/main/docs/mtk-su.md" target="_blank" rel="noopener">תיעוד מלא + מדריך שימוש ←</a>
+      </article>
+    </div>
+  </section>
+
+  <!-- ================= KERNEL TABLE ================= -->
+  <section>
+    <div class="wrap">
+      <div class="section-head">
+        <div class="eyebrow">בדיקת פגיעוּת</div>
+        <h2>האם הקרנל שלך פגיע ל-GhostLock?</h2>
+        <p>פגיע אם הקרנל בטווח 2.6.39–7.1 <strong>וגם</strong> מתחת לגרסה המתוקנת בענף שלך.</p>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>ענף</th><th>גרסה מתוקנת</th><th>פקודת בדיקה</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><b>6.1.x</b></td><td>6.1.175</td><td rowspan="5"><code>adb shell uname -r</code></td></tr>
+            <tr><td><b>6.6.x</b></td><td>6.6.140</td></tr>
+            <tr><td><b>6.12.x</b></td><td>6.12.86</td></tr>
+            <tr><td><b>6.18.x</b></td><td>6.18.27</td></tr>
+            <tr><td><b>7.0.x</b></td><td>7.0.4</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= LEGACY ================= -->
+  <section id="legacy">
+    <div class="wrap">
+      <div class="section-head">
+        <div class="eyebrow">ארכיון</div>
+        <h2>כלים ואקספלויטים היסטוריים</h2>
+        <p>לא רלוונטי למכשירים מודרניים — רובם מתוקנים שנים רבות. מופיעים כאן כמידע היסטורי ומחקרי.</p>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>כלי / CVE</th><th>סוג</th><th>טווח</th><th>סטטוס</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><b>Towelroot</b> (CVE-2014-3153)</td><td>אקספלויט futex</td><td>אנדרואיד 4.4 ומטה</td><td><span class="chip bad">מתוקן</span></td></tr>
+            <tr><td><b>Framaroot</b></td><td>אפליקציה מרובת אקספלויטים</td><td>אנדרואיד 4.x</td><td><span class="chip bad">היסטורי</span></td></tr>
+            <tr><td><b>KingoRoot / KingRoot / iRoot</b></td><td>כלים סגורים</td><td>אנדרואיד ישן</td><td><span class="chip warn">לא מומלץ</span></td></tr>
+            <tr><td><b>Dirty COW</b> (CVE-2016-5195)</td><td>אקספלויט COW</td><td>קרנל 2.6.22–4.8</td><td><span class="chip bad">מתוקן</span></td></tr>
+            <tr><td><b>CVE-2019-2215</b></td><td>binder UAF</td><td>קרנל 4.4–4.14</td><td><span class="chip bad">מתוקן</span></td></tr>
+            <tr><td><b>Dirty Pipe</b> (CVE-2022-0847)</td><td>pipe-buffer overflow</td><td>קרנל 5.8+ (אנדרואיד 12+)</td><td><span class="chip bad">מתוקן</span></td></tr>
+            <tr><td><b>CVE-2023-0386</b></td><td>overlayfs</td><td>קרנל 5.11+ (דורש userns)</td><td><span class="chip bad">מתוקן</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="section-head" style="margin-top:3rem;">
+        <div class="eyebrow">מחקרים פתוחים</div>
+        <h2>N-day של NebuSec (2026)</h2>
+        <p>שני מחקרי LPE פתוחים ל-Linux ולאנדרואיד מתוך CyberMeowfia. טרם נבדקו לעומק עבור הפרויקט.</p>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>מחקר</th><th>טווח</th><th>קוד</th></tr></thead>
+          <tbody>
+            <tr>
+              <td><b>CVE-2026-64560</b></td><td>LPE על Linux ו-Android</td>
+              <td><a href="https://github.com/NebuSec/CyberMeowfia/tree/main/security-research/Ndays/Android-CVE-2026-64560" target="_blank" rel="noopener">CyberMeowfia ↗</a></td>
+            </tr>
+            <tr>
+              <td><b>CVE-2026-43074</b></td><td>LPE על Linux ו-Android</td>
+              <td><a href="https://github.com/NebuSec/CyberMeowfia/tree/main/security-research/Ndays/Android-CVE-2026-43074" target="_blank" rel="noopener">CyberMeowfia ↗</a></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= PORTS ================= -->
+  <section id="ports">
+    <div class="wrap">
+      <div class="section-head">
+        <div class="eyebrow">קהילה</div>
+        <h2>פורטים קהילתיים ל-GhostLock</h2>
+        <p>כל פורט מכויל ל-kernel offsets של מכשיר ספציפי. פורט למכשיר אחד <strong>לא יעבוד</strong> על אחר — ובמקרה של offsets שגויים: kernel panic.</p>
+      </div>
+      <div class="ports">
+        <a class="port" href="https://github.com/mobilehackinglab/ghostlock-a17" target="_blank" rel="noopener"><b>Galaxy A17 (SM-A175F)</b><span>Android 16 · 6.12 · מאומת על מכשיר</span></a>
+        <a class="port" href="https://github.com/BuSung-dev/Root-My-Galaxy" target="_blank" rel="noopener"><b>מגוון Samsung — APK</b><span>אפליקציית התקנה חד-לחיצה + KernelSU</span></a>
+        <a class="port" href="https://github.com/BuSung-dev/CVE-2026-43499-S25U" target="_blank" rel="noopener"><b>Galaxy S25 Ultra</b><span>פורט</span></a>
+        <a class="port" href="https://github.com/JoinChang/ghostlock-oneplus" target="_blank" rel="noopener"><b>OnePlus</b><span>פורט בסיסי</span></a>
+        <a class="port" href="https://github.com/alltechdev/ghostlock-cve-2026-43499-4.19-k40" target="_blank" rel="noopener"><b>Redmi K40 (4.19)</b><span>Snapdragon 870 · LD_PRELOAD</span></a>
+        <a class="port" href="https://github.com/R0rt1z2/GhostLock" target="_blank" rel="noopener"><b>Amazon Fire TV 4K Max</b><span>temp root</span></a>
+        <a class="port" href="https://github.com/k-o-n-t-o-r/ghostlock-sabrina" target="_blank" rel="noopener"><b>Chromecast (sabrina)</b><span>פורט</span></a>
+        <a class="port" href="https://github.com/anVzdGFtb25/GhostLock-Honor90-REA-AN00" target="_blank" rel="noopener"><b>Honor 90 (REA-AN00)</b><span>MagicOS 9 · KernelSU LKM loader</span></a>
+      </div>
+      <div class="note">
+        <span class="ico">⚠️</span>
+        <div><strong>פורטים לא רשמיים.</strong> לא כולם מאומתים — העדף מקורות עם הוכחות root וקהילה פעילה (NebuSec, mobilehackinglab, BuSung).</div>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<footer>
+  <div class="wrap">
+    <p>
+      <strong>No-Bootloader Root Toolkit</strong> — אוסף מתועד למחקר ולימוד.
+      התוכן מוצע כמות שהוא (AS IS), ללא אחריות. שימוש על מכשיר שאינו שלך אסור.
+    </p>
+    <nav>
+      <a href="https://github.com/unisocsu/nobootloader-root-toolkit" target="_blank" rel="noopener">GitHub ↗</a>
+      <a href="https://github.com/unisocsu/nobootloader-root-toolkit/blob/main/TOOLS.md" target="_blank" rel="noopener">TOOLS.md ↗</a>
+      <a href="https://nebusec.ai/research/ionstack-part-3/" target="_blank" rel="noopener">NebuSec ↗</a>
+      <a href="https://github.com/Skorpion96/unisoc-su" target="_blank" rel="noopener">unisoc-su ↗</a>
+      <a href="https://github.com/pikpikcu/mtk-su" target="_blank" rel="noopener">mtk-su ↗</a>
+    </nav>
+  </div>
+</footer>
+
+</body>
+</html>

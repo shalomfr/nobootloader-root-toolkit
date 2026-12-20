@@ -1,6 +1,9 @@
 # No-Bootloader Root Toolkit
 
-אוסף מתועד של כלים, אקספלויטים ושיטות להשגת **ROOT באנדרואיד ללא פתיחת bootloader**.
+אוסף מתועד של כלים, אקספלויטים ומחקרים להשגת **ROOT באנדרואיד ללא פתיחת bootloader**.
+
+- 🌐 **אתר הפרויקט:** https://unisocsu.github.io/nobootloader-root-toolkit/
+- 💻 **ריפו:** https://github.com/unisocsu/nobootloader-root-toolkit
 
 > **סטטוס הפרויקט:** עבודה בתהליך. הרשימה נבנית בהדרגה; כל ערך מתועד בקובץ נפרד עם מקור, תנאי תאימות ומדריך שימוש.
 
@@ -38,6 +41,8 @@
 | 2 | **unisoc-su** | ממשק יצרן לא מאובטח (CVE-2025-31710) | Unisoc, עד אנדרואיד 13 | חסום מאנדרואיד 14 | [docs/unisoc-su.md](docs/unisoc-su.md) |
 | 3 | **GhostLock (CVE-2026-43499)** | אקספלויט בקרנל (futex-PI UAF) | כל קרנל 2.6.39–7.1 עם `CONFIG_FUTEX_PI=y` | exploit פומבי מלא; תוקן בקרנלים עדכניים | [docs/cve-2026-43499-ghostlock.md](docs/cve-2026-43499-ghostlock.md) |
 
+בנוסף ב-[TOOLS.md](TOOLS.md): **7 אקספלויטים היסטוריים** (Towelroot, Dirty COW, Dirty Pipe, CVE-2019-2215 ועוד) ושני **מחקרי N-day פתוחים** של NebuSec (CVE-2026-64560, CVE-2026-43074).
+
 ---
 
 ## מבנה הפרויקט
@@ -45,8 +50,10 @@
 ```
 .
 ├── README.md              ← אתה כאן
-├── TOOLS.md               ← טבלת מאסטר מלאה + השוואה
+├── TOOLS.md               ← טבלת מאסטר מלאה + היסטוריה + פורטים
 └── docs/
+    ├── index.html         ← אתר GitHub Pages
+    ├── style.css
     ├── mtk-su.md
     ├── unisoc-su.md
     └── cve-2026-43499-ghostlock.md
