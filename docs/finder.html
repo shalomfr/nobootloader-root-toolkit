@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="מנוע התאמה סטטי: הזן יצרן, דגם, גרסת Android, גרסת קרנל (uname -r) וצ'יפסט — וקבל כלים, פורטים ומחקרים מתועדים ל-ROOT באנדרואיד ללא פתיחת bootloader.">
+  <title>מנוע התאמה — מכשיר ↔ כלים ופורטים | No-Bootloader Root Toolkit</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header class="site-header">
+  <div class="wrap">
+    <a class="brand" href="index.html">No-Bootloader <span>Finder</span></a>
+    <nav>
+      <a class="keep" href="index.html" aria-label="חזרה לדף הבית">← בית</a>
+      <a href="index.html#tools">כלים</a>
+      <a href="index.html#check">פגיעוּת</a>
+      <a href="index.html#research">מחקרים</a>
+      <a href="index.html#ports">פורטים</a>
+      <a class="gh" href="https://github.com/unisocsu/nobootloader-root-toolkit" target="_blank" rel="noopener">GitHub ↗</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+
+  <section class="finder-hero">
+    <div class="wrap">
+      <span class="pill"><span class="dot"></span> מנוע סטטי · הכול מחושב בדפדפן</span>
+      <h1>מנוע התאמה<br><em>מכשיר ↔ כלים, פורטים ומחקרים</em></h1>
+      <p>
+        הזן יצרן, דגם, גרסת Android, גרסת קרנל (<code>uname -r</code>) וצ'יפסט —
+        ותקבל התאמה לכלים המתועדים, לפורטים הקהילתיים ולמחקרים, עם הסבר לכל סטטוס.
+        הנתונים מבוססים רק על מה שמתועד בריפו; מה שאין עליו מידע מתועד יוצג כ-<strong>לא ידוע</strong>.
+      </p>
+    </div>
+  </section>
+
+  <section class="finder-app">
+    <div class="wrap finder-shell">
+
+      <form id="finder-form" class="finder-card" novalidate autocomplete="off">
+        <div class="form-grid">
+
+          <label class="field" for="f-mfr">
+            <span>יצרן</span>
+            <select id="f-mfr" name="mfr">
+              <option value="">לא ידוע / לא נבחר</option>
+              <option value="samsung">Samsung (Galaxy)</option>
+              <option value="google">Google (Pixel / Chromecast)</option>
+              <option value="xiaomi">Xiaomi / Redmi / POCO / MiTV</option>
+              <option value="oneplus">OnePlus</option>
+              <option value="oppo">OPPO</option>
+              <option value="realme">realme</option>
+              <option value="vivo">vivo / iQOO</option>
+              <option value="honor">Honor</option>
+              <option value="nothing">Nothing</option>
+              <option value="lenovo">Lenovo</option>
+              <option value="motorola">Motorola</option>
+              <option value="sony">Sony</option>
+              <option value="amazon">Amazon (Fire TV)</option>
+              <option value="tcl">TCL</option>
+              <option value="meta">Meta (Quest)</option>
+              <option value="tmobile">T-Mobile (REVVL)</option>
+            </select>
+          </label>
+
+          <label class="field" for="f-android">
+            <span>גרסת Android</span>
+            <select id="f-android" name="android">
+              <option value="">לא ידוע</option>
+              <option value="17">Android 17</option>
+              <option value="16">Android 16</option>
+              <option value="15">Android 15</option>
+              <option value="14">Android 14</option>
+              <option value="13">Android 13</option>
+              <option value="12">Android 12</option>
+              <option value="11">Android 11</option>
+              <option value="10">Android 10</option>
+              <option value="9">Android 9</option>
+              <option value="8">Android 8</option>
+              <option value="7">Android 7</option>
+              <option value="6">Android 6</option>
+              <option value="5">Android 5</option>
+              <option value="4">Android 4.x</option>
+            </select>
+          </label>
+
+          <label class="field field-wide" for="f-model">
+            <span>דגם / שם קוד <small>(לא חובה — אפשר גם בלי יצרן, הוא יזוהה מהדגם)</small></span>
+            <input id="f-model" name="model" type="text" list="finder-models"
+                   placeholder="Galaxy A17, SM-A175F, OnePlus 16, Redmi K70, Nothing Phone 2, MiTV4…"
+                   autocomplete="off" spellcheck="false">
+            <datalist id="finder-models"></datalist>
+            <span class="field-hint">
+              אפשר להקליד שם דגם, שם קוד (למשל <code>pong</code>, <code>vermeer</code>, <code>pudding</code>) או מספר דגם (<code>SM-A175F</code>, <code>PYB110</code>).
+            </span>
+          </label>
+
+          <label class="field field-wide" for="f-kernel">
+            <span>גרסת קרנל — <code>uname -r</code> <small>(לא חובה, אבל זה מה שמאפשר בדיקת פגיעוּת)</small></span>
+            <input id="f-kernel" name="kernel" type="text"
+                   placeholder="6.12.69-android16-6-g43b5ab7e247d-abogki561813157-4k"
+                   autocomplete="off" spellcheck="false">
+            <span class="field-hint">
+              אפשר להדביק את כל הפלט של <code>uname -r</code> או רק את המספר (למשל <code>6.12.69</code> או <code>6.12</code>). המנוע מחלץ major.minor.patch, ענף וסיומת rc.
+            </span>
+          </label>
+
+          <label class="field" for="f-chipset">
+            <span>צ'יפסט / GPU</span>
+            <select id="f-chipset" name="chipset">
+              <option value="">לא ידוע</option>
+              <option value="snapdragon">Qualcomm Snapdragon (Adreno)</option>
+              <option value="mediatek">MediaTek / Dimensity / Helio</option>
+              <option value="exynos">Samsung Exynos</option>
+              <option value="tensor">Google Tensor</option>
+              <option value="unisoc">Unisoc / Spreadtrum</option>
+              <option value="amlogic">Amlogic (MiTV / Set-Top)</option>
+              <option value="kirin">Huawei Kirin</option>
+              <option value="other">אחר</option>
+            </select>
+          </label>
+
+          <label class="field" for="f-spl">
+            <span>SPL — Security Patch Level <small>(אופציונלי)</small></span>
+            <input id="f-spl" name="spl" type="text" placeholder="2026-08-01" autocomplete="off" spellcheck="false">
+            <span class="field-hint">
+              רלוונטי בעיקר ל-Adreno (יוני 2025), ל-CVE-2026-21385 (מרץ 2026), ל-TLPE (ספטמבר 2026) ול-CVE-2026-64560.
+            </span>
+          </label>
+
+          <label class="field field-check" for="f-shizuku">
+            <input id="f-shizuku" name="shizuku" type="checkbox">
+            <span>Shizuku פועל ומורשה (uid 2000)</span>
+          </label>
+
+        </div>
+
+        <div class="form-actions">
+          <button class="btn btn-primary" type="submit">מצא התאמה</button>
+          <button class="btn btn-ghost" type="button" id="finder-reset">איפוס</button>
+        </div>
+        <p id="finder-msg" class="form-msg" role="alert" hidden></p>
+
+        <div class="examples" aria-label="דוגמאות מהירות">
+          <span>דוגמאות:</span>
+          <button type="button" class="example-chip" data-mfr="nothing" data-model="Nothing Phone 2" data-android="16"
+                  data-kernel="5.10.252-android12-9-00029-g6315c5776365-ab15925896" data-shizuku="1">Nothing Phone 2 · A16</button>
+          <button type="button" class="example-chip" data-mfr="samsung" data-model="Galaxy A17 (SM-A175F)" data-android="16"
+                  data-kernel="6.12.23">Galaxy A17 · A16</button>
+          <button type="button" class="example-chip" data-mfr="xiaomi" data-model="Xiaomi 17" data-android="16"
+                  data-kernel="6.12.69-android16-6-g43b5ab7e247d-abogki561813157-4k">Xiaomi 17 · A16</button>
+          <button type="button" class="example-chip" data-mfr="oneplus" data-model="OnePlus 16 (PYB110)" data-android="17"
+                  data-kernel="6.18.21-android17-5-g7fcbffcad3e1-ab16353812-4k">OnePlus 16 · A17</button>
+          <button type="button" class="example-chip" data-mfr="xiaomi" data-model="MiTV4" data-android="6"
+                  data-kernel="3.14.29" data-chipset="amlogic">MiTV4 · Amlogic</button>
+        </div>
+      </form>
+
+      <div id="finder-placeholder" class="finder-placeholder">
+        <strong>איך משתמשים?</strong>
+        <ul>
+          <li>מלא לפחות שדה אחד — קרנל מדויק (או לפחות <code>major.minor</code>) מפעיל את בדיקת הפגיעוּת של האקספלויטים.</li>
+          <li>דגם או שם קוד מפעילים התאמה לפורטים הספציפיים; יצרן, צ'יפסט ו-Android מסננים את שאר הפורטים והמחקרים.</li>
+          <li>אפשר גם בלי דגם: תקבל פורטים ברמת יצרן/ענף קרנל וכלים כלליים.</li>
+          <li>הכול רץ מקומית בדפדפן — שום פרט מכשיר לא נשלח לשרת. אפשר להעתיק את הכתובת כדי לשתף את התוצאה.</li>
+        </ul>
+      </div>
+
+      <div id="finder-results" class="finder-results" aria-live="polite" hidden></div>
+
+    </div>
+  </section>
+
+</main>
+
+<footer>
+  <div class="wrap">
+    <p>
+      <strong>No-Bootloader Root Toolkit</strong> — מנוע התאמה סטטי. הנתונים והתוצאות מוצעים כמות שהם (AS IS), ללא אחריות.
+      שימוש על מכשיר שאינו שלך אסור. אין לראות בתוצאות אישור לפעולה או המלצה להפעיל כלי כזה או אחר.
+    </p>
+    <nav>
+      <a href="index.html">דף הבית</a>
+      <a href="index.html#tools">כלים</a>
+      <a href="index.html#ports">פורטים</a>
+      <a href="https://github.com/unisocsu/nobootloader-root-toolkit" target="_blank" rel="noopener">GitHub ↗</a>
+      <a href="https://github.com/unisocsu/nobootloader-root-toolkit/blob/main/TOOLS.md" target="_blank" rel="noopener">TOOLS.md ↗</a>
+    </nav>
+  </div>
+</footer>
+
+<script src="finder-data.js"></script>
+<script src="finder-engine.js"></script>
+<script src="finder-ui.js"></script>
+</body>
+</html>

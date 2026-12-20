@@ -14,11 +14,12 @@
   <div class="wrap">
     <a class="brand" href="#top">No-Bootloader <span>Root Toolkit</span></a>
     <nav>
-      <a href="#approach">גישות</a>
+      <a class="nav-sec" href="#approach">גישות</a>
+      <a class="finder-nav" href="finder.html">מנוע התאמה</a>
       <a href="#tools">כלים</a>
       <a href="#check">פגיעוּת</a>
-      <a href="#research">מחקרים</a>
-      <a href="#legacy">היסטוריה</a>
+      <a class="nav-sec" href="#research">מחקרים</a>
+      <a class="nav-sec" href="#legacy">היסטוריה</a>
       <a href="#ports">פורטים</a>
       <a class="gh" href="https://github.com/unisocsu/nobootloader-root-toolkit" target="_blank" rel="noopener">GitHub ↗</a>
     </nav>
@@ -37,7 +38,8 @@
         ללא <code>fastboot oem unlock</code> וללא מחיקת המכשיר.
       </p>
       <div class="actions">
-        <a class="btn btn-primary" href="#tools">לרשימת הכלים</a>
+        <a class="btn btn-primary" href="finder.html">מנוע התאמה — הזן מכשיר</a>
+        <a class="btn btn-ghost" href="#tools">לרשימת הכלים</a>
         <a class="btn btn-ghost" href="https://github.com/unisocsu/nobootloader-root-toolkit" target="_blank" rel="noopener">לריפו ב-GitHub ↗</a>
       </div>
 
@@ -421,6 +423,14 @@ make list-projects</div>
       <div class="code-block">adb shell uname -r
 adb shell getprop ro.build.version.security_patch
 adb shell getprop ro.product.device</div>
+
+      <div class="note info">
+        <span class="ico">🧭</span>
+        <div>
+          <strong>לא רוצה להשוות ידנית?</strong>
+          העתק את הפלט לפשט <a href="finder.html">מנוע ההתאמה</a> — הוא מזהה את גרסת הקרנל וענף ה-KMI, ומציג לכל כלי מתועד אם הוא בכנראה פגיע, דורש בדיקה, תוקן או שלא ידוע — יחד עם הפורטים והמחקרים התואמים למכשיר.
+        </div>
+      </div>
     </div>
   </section>
 

@@ -3,10 +3,11 @@
 אוסף מתועד של כלים, אקספלויטים ומחקרים להשגת **ROOT באנדרואיד ללא פתיחת bootloader**.
 
 - 🌐 **אתר הפרויקט:** https://unisocsu.github.io/nobootloader-root-toolkit/
+- 🧭 **מנוע התאמה (אתר):** https://unisocsu.github.io/nobootloader-root-toolkit/finder.html — הזן יצרן, דגם, Android, קרנל (`uname -r`) וצ'יפסט וקבל כלים, פורטים ומחקרים מותאמים.
 - 💻 **ריפו:** https://github.com/unisocsu/nobootloader-root-toolkit
 
 > **סטטוס הפרויקט:** עבודה בתהליך. הרשימה נבנית בהדרגה; כל ערך מתועד בקובץ נפרד עם מקור, תנאי תאימות ומדריך שימוש.
-> **עודכן 2026-12-20:** נוספו DirtyFrag/DFRoot, DirtyWrap/DWRoot, RebirthRoot (UAR), CVE-2026-98260, CVE-2026-99491 (+98499), CVE-2026-64560, MiTV4 Utgard LPE ומדור [מחקרים וכלים מוגבלים](docs/research-and-limited.md).
+> **עודכן 2026-12-20:** נוספו DirtyFrag/DFRoot, DirtyWrap/DWRoot, RebirthRoot (UAR), CVE-2026-98260, CVE-2026-99491 (+98499), CVE-2026-64560, MiTV4 Utgard LPE, מדור [מחקרים וכלים מוגבלים](docs/research-and-limited.md) ו-[מנוע ההתאמה](https://unisocsu.github.io/nobootloader-root-toolkit/finder.html).
 
 ---
 
@@ -51,6 +52,30 @@
 
 בנוסף ב-[TOOLS.md](TOOLS.md): טבלאות תאימות וגרסאות מתוקנות, **60+ פורטים ואפליקציות קהילתיות** (DirtyFrag, 98260, 99491, 64560, Adreno, GhostLock), **7 אקספלויטים היסטוריים** (Towelroot, Dirty COW, Dirty Pipe, CVE-2019-2215 ועוד) ומדור [מחקרים וכלים מוגבלים](docs/research-and-limited.md) — Bad Epoll (CVE-2026-46242), Adreno KGSL (CVE-2025-21479), CVE-2026-49881, Zygote (CVE-2024-31317), Magica, CVE-2026-21385, UAR variant (CVE-2026-143466) ועוד.
 
+ה-dataset של מנוע ההתאמה כולל 66 רשומות פורטים/כלים/מחקרים נלווים (60 כרטיסי הפורטים באתר בתוספת פורטים מתוך TOOLS.md), 10 כלים מתועדים ו-10 מחקרים.
+
+---
+
+## 🧭 מנוע התאמה (מכשיר ↔ כלים ופורטים)
+
+דף אינטראקטיבי סטטי ב-[docs/finder.html](docs/finder.html) (זמין גם באתר: `…/finder.html`) שמאפשר להזין פרטי מכשיר ולקבל רשימה ממוינת של כלים, פורטים ומחקרים מתוך התיעוד בריפו.
+
+**מה מזינים:** יצרן, דגם / שם קוד / מספר דגם, גרסת Android, גרסת קרנל (`uname -r` חופשי — המנוע מחלץ `major.minor.patch`, ענף וסיומת `rc`), צ'יפסט/GPU, SPL (אופציונלי) וסימון Shizuku.
+
+**מה מקבלים:**
+
+- **פורטים ואפליקציות מותאמים** — קודם כל פורטים שה-dגם/שם הקוד שהוזנו מופיע בהם, ואחר כך התאמות לפי יצרן, ענף קרנל וכלים כלליים. כל כרטיס מציג למה הוא הותאם, הערה מתועדת וקישור לתיעוד.
+- **אקספלויטים מתועדים** — לכל אחד מ-10 הכלים המתועדים סטטוס: *כנראה פגיע*, *דורש בדיקה / תלוי build*, *תוקן*, *לא ידוע — חסר מידע* או *לא רלוונטי*, עם הסבר, תנאי סף וקישורים.
+- **מחקרים וכלים מוגבלים** — התאמה לפי צ'יפסט / SPL / Android (Adreno, Bad Epoll, TLPE, Zygote, Magica ועוד).
+- **אקספלויטים היסטוריים** — התאמה בסיסית לקרנל/Android ישנים.
+
+**עקרונות:**
+
+- הכול רץ בדפדפן (JavaScript וניל, ללא backend, ללא שליחת נתונים). אפשר לשתף תוצאה בקישור עם פרמטרים (`?mfr=…&model=…&android=…&kernel=…`).
+- המנוע מבוסס **רק** על מה שמתועד ב-[TOOLS.md](TOOLS.md), ב-[docs/](docs/) ובאתר. מה שאין עליו מידע מתועד מסומן כ"לא ידוע" — לא מנוחש.
+- ה-dataset נמצא ב-[docs/finder-data.js](docs/finder-data.js), הלוגיקה ב-[docs/finder-engine.js](docs/finder-engine.js), וה-UI ב-[docs/finder-ui.js](docs/finder-ui.js).
+- המנוע אינו אישור לפעולה: "כנראה פגיע" לפי גרסה אינו מחליף אימות build/offsets/KMI.
+
 ---
 
 ## מבנה הפרויקט
@@ -61,7 +86,12 @@
 ├── TOOLS.md                           ← טבלת מאסטר מלאה + פורטים + היסטוריה
 └── docs/
     ├── index.html                     ← אתר GitHub Pages
+    ├── finder.html                    ← מנוע התאמה (דף נפרד)
+    ├── finder-data.js                 ← dataset המנוע (10 כלים, 66 פורטים/כלים, 10 מחקרים)
+    ├── finder-engine.js               ← לוגיקת ההתאמה (טהורה, ללא DOM)
+    ├── finder-ui.js                   ← שכבת UI/טופס/קישור ישיר
     ├── style.css
+    ├── favicon.svg
     ├── mtk-su.md
     ├── unisoc-su.md
     ├── cve-2026-43499-ghostlock.md
