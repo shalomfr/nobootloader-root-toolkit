@@ -54,3 +54,21 @@ jobs:
           name: root-toolkit-companion-debug-offline
           path: app/android/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
+
+      # Opt-in build with the unverified community GhostLock Android 11 fork APK
+      # staged as an asset. It is downloaded from the pinned release, verified by
+      # SHA-256 in Gradle, and never committed. The app only hands it to Android's
+      # package installer after user confirmation.
+      - name: Assemble GhostLock fork APK (bundled community fork)
+        run: gradle clean assembleDebug --no-daemon -PbundleGhostLockFork=true
+
+      - name: Verify bundled GhostLock fork checksum
+        run: |
+          test "$(unzip -p app/build/outputs/apk/debug/app-debug.apk assets/ghostlock-fork.apk | sha256sum | cut -d' ' -f1)" = "a7659bcfda4a88bcefe59330f42aa8cd5b28e3ebcb0154d82a1cd928a7d0e88e"
+
+      - name: Upload GhostLock fork APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: root-toolkit-companion-debug-ghostlock-fork
+          path: app/android/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error

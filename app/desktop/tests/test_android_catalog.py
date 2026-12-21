@@ -267,6 +267,12 @@ class GhostLockFeatureTests(unittest.TestCase):
     def setUpClass(cls):
         cls.activity = (JAVA_DIR / "MainActivity.java").read_text(encoding="utf-8")
         cls.ghost = GHOSTLOCK_JAVA.read_text(encoding="utf-8")
+        cls.installer = (JAVA_DIR / "ApkInstaller.java").read_text(encoding="utf-8")
+        cls.receiver = (JAVA_DIR / "ApkInstallReceiver.java").read_text(encoding="utf-8")
+        cls.gradle = BUILD_GRADLE.read_text(encoding="utf-8")
+        cls.workflow = (
+            REPO_DIR / ".github" / "workflows" / "android-build.yml"
+        ).read_text(encoding="utf-8")
         cls.manifest = MANIFEST.read_text(encoding="utf-8")
         cls.android_readme = (ANDROID_APP.parent / "README.md").read_text(encoding="utf-8")
         cls.app_readme = (APP_DIR / "README.md").read_text(encoding="utf-8")
@@ -282,8 +288,25 @@ class GhostLockFeatureTests(unittest.TestCase):
             "GhostLock.DIAGNOSTIC_COMMANDS",
             "GhostLock.APP_RELEASES_URL",
             "GhostLock.APP_PACKAGE",
+            "GhostLock.FORK_PACKAGE",
+            "GhostLock.FORK_RELEASE_URL",
+            "GhostLock.FORK_REPO_URL",
+            "GhostLock.forkWarning()",
+            "ApkInstaller.isBundled",
+            "ApkInstaller.canInstall",
+            "ApkInstaller.openInstallPermissionSettings",
+            "ApkInstaller.installBundledFork",
+            "ApkInstaller.takeResult",
+            "startGhostLockForkInstall",
+            "continueGhostLockForkInstall",
+            "installGhostLockFork",
+            "openGhostLockFork",
+            "ghostLockRetryInstall",
+            "onResume",
             "בדיקת התאמה מלאה",
             "פתיחת GhostLock App",
+            "התקנת פורק Android 11",
+            "פתיחת פורק Android 11",
             "מדריך הרצה",
             "העתקת פקודות ADB",
             "חיפוש פורט ב-Finder",
@@ -296,12 +319,123 @@ class GhostLockFeatureTests(unittest.TestCase):
             with self.subTest(token=token):
                 self.assertIn(token, self.activity)
 
-    def test_ghostlock_manifest_queries_only_the_canonical_upstream_package(self):
+    def test_ghostlock_manifest_declares_upstream_fork_installer_and_receiver(self):
         self.assertIn('<package android:name="org.lsposed.lsprivilege" />', self.manifest)
+        self.assertIn('<package android:name="com.ghostlock.app" />', self.manifest)
+        self.assertIn("android.permission.REQUEST_INSTALL_PACKAGES", self.manifest)
+        self.assertIn('android:name=".ApkInstallReceiver"', self.manifest)
         self.assertIn('static final String APP_PACKAGE = "org.lsposed.lsprivilege";', self.ghost)
-        self.assertNotIn("com.ghostlock.app", self.manifest)
-        self.assertNotIn("com.ghostlock.app", self.ghost)
+        self.assertIn('static final String FORK_PACKAGE = "com.ghostlock.app";', self.ghost)
         self.assertNotIn("dev.busung.s25uroot", self.manifest)
+
+    def test_ghostlock_fork_is_opt_in_checksummed_and_never_committed(self):
+        for token in (
+            "val bundleGhostLockFork =",
+            "?: false",
+            "fetchGhostLockFork",
+            "https://github.com/markyogi585-bot/ghostlock-app/releases/download/"
+            "v1.2-android11/GhostLock-release.apk",
+            "a7659bcfda4a88bcefe59330f42aa8cd5b28e3ebcb0154d82a1cd928a7d0e88e",
+            "ghostlock-fork.apk",
+            'noCompress += "apk"',
+            'sourceSets.getByName("main").assets.srcDir(ghostLockForkAssets)',
+            "dependsOn(fetchGhostLockFork)",
+        ):
+            with self.subTest(gradle=token):
+                self.assertIn(token, self.gradle)
+        for token in (
+            "-PbundleGhostLockFork=true",
+            "root-toolkit-companion-debug-ghostlock-fork",
+            "a7659bcfda4a88bcefe59330f42aa8cd5b28e3ebcb0154d82a1cd928a7d0e88e",
+            "assets/ghostlock-fork.apk",
+        ):
+            with self.subTest(workflow=token):
+                self.assertIn(token, self.workflow)
+        self.assertIn("*.apk", (REPO_DIR / ".gitignore").read_text(encoding="utf-8"))
+        staged_apks = list((ANDROID_APP / "src" / "main").rglob("*.apk"))
+        self.assertEqual(staged_apks, [])
+
+    def test_apk_installer_uses_system_installer_without_silent_or_auto_run(self):
+        for token in (
+            "getPackageInstaller()",
+            "PackageInstaller.SessionParams.MODE_FULL_INSTALL",
+            "installer.createSession(params)",
+            "installer.openSession(sessionId)",
+            "session.openWrite(SESSION_NAME, 0, size)",
+            "session.fsync(output)",
+            "session.commit(pending.getIntentSender())",
+            "PendingIntent.FLAG_MUTABLE",
+            "Build.VERSION.SDK_INT >= 31",
+            "canRequestPackageInstalls()",
+            "Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES",
+            "new Intent(activity, ApkInstallReceiver.class)",
+            "STATUS_SUCCESS",
+            "STATUS_FAILURE_ABORTED",
+            "STATUS_FAILURE_INCOMPATIBLE",
+            "לא הופעל אוטומטית",
+        ):
+            with self.subTest(installer=token):
+                self.assertIn(token, self.installer)
+        for forbidden in (
+            "DevicePolicyManager",
+            "Runtime.getRuntime",
+            "DexClassLoader",
+            "setExecutable",
+            "getLaunchIntentForPackage",
+            "ACTION_VIEW",
+            "FileOutputStream",
+            "HttpURLConnection",
+            "java.net",
+        ):
+            with self.subTest(installer_forbidden=forbidden):
+                self.assertNotIn(forbidden, self.installer)
+        for token in (
+            "PackageInstaller.STATUS_PENDING_USER_ACTION",
+            "Intent.EXTRA_INTENT",
+            "Intent.FLAG_ACTIVITY_NEW_TASK",
+            "context.startActivity(confirm)",
+            "ApkInstaller.recordResult",
+        ):
+            with self.subTest(receiver=token):
+                self.assertIn(token, self.receiver)
+        self.assertIn("STATUS_PENDING_USER_ACTION", self.receiver)
+        self.assertIn("android:exported=\"false\"", self.manifest)
+
+    def test_ghostlock_fork_warning_states_provenance_and_risks(self):
+        for token in (
+            "com.ghostlock.app",
+            "FORK_VERSION",
+            "FORK_COMMIT",
+            "FORK_REPO_URL",
+            "FORK_SHA256",
+            "Apache-2.0",
+            "arm64-v8a",
+            "minSdk 30",
+            "Shizuku",
+            "KernelSU",
+            "Exynos",
+            "Android 11",
+            "Android 13–16",
+            "kernel panic",
+            "bootloop",
+            "מסך המערכת",
+            "לא תופעל",
+            "לא תריץ ניצול אוטומטית",
+        ):
+            with self.subTest(token=token):
+                self.assertIn(token, self.ghost)
+        for token in (
+            "GhostLock.forkWarning()",
+            "continueGhostLockForkInstall()",
+            "startGhostLockForkInstall()",
+            "installGhostLockFork()",
+            "ApkInstaller.installBundledFork(this)",
+            "new Thread(() ->",
+            "setGhostLockBusy(true)",
+            "setGhostLockBusy(false)",
+        ):
+            with self.subTest(activity=token):
+                self.assertIn(token, self.activity)
 
     def test_ghostlock_uses_documented_range_fixes_and_finder_status_tokens(self):
         for token in (
@@ -355,22 +489,55 @@ class GhostLockFeatureTests(unittest.TestCase):
                 self.assertNotIn(forbidden, self.ghost)
         self.assertIn('Shell.run(new String[]{"getprop", name}, 3)', self.ghost)
 
-    def test_ghostlock_docs_record_upstream_and_android_11_limits(self):
+    def test_ghostlock_docs_record_upstream_android_11_and_opt_in_fork_limits(self):
         for token in (
             "org.lsposed.lsprivilege",
             "minSdk = 31",
+            "minSdk = 30",
             "Android 12+",
             "no verified Exynos port for Android 11",
-            "No exploit payload is bundled or downloaded",
+            "markyogi585-bot/ghostlock-app",
+            "v1.2-android11",
+            "a7659bcfda4a88bcefe59330f42aa8cd5b28e3ebcb0154d82a1cd928a7d0e88e",
+            "bundleGhostLockFork",
+            "REQUEST_INSTALL_PACKAGES",
+            "PackageInstaller.Session",
+            "No silent install is possible",
+            "continues automatically",
+            "arm64-v8a",
+            "Shizuku",
+            "KernelSU",
+            "Android 13–16",
+            "never starts the fork",
         ):
             with self.subTest(doc=token):
                 self.assertIn(token, self.android_readme)
+        self.assertNotIn("No exploit payload is bundled or downloaded", self.android_readme)
+        for token in (
+            "markyogi585-bot/ghostlock-app",
+            "v1.2-android11",
+            "9da68bb938af158d8b3f1a67ba7b3445267e748d",
+            "a7659bcfda4a88bcefe59330f42aa8cd5b28e3ebcb0154d82a1cd928a7d0e88e",
+            "com.ghostlock.app",
+            "minSdk = 30",
+            "arm64-v8a",
+            "Shizuku",
+            "KernelSU",
+            "PackageInstaller.Session",
+            "Device Owner",
+            "אינה יכולה להתקין APK בשקט",
+            "אין פורט Exynos מאומת ל-Android 11",
+        ):
+            with self.subTest(doc_file=token):
+                self.assertIn(token, self.doc)
         for text in (self.app_readme, self.root_readme, self.doc):
             with self.subTest(text=text[:40]):
                 self.assertIn("CVE-2026-43499", text)
         self.assertIn("org.lsposed.lsprivilege", self.doc)
-        self.assertIn("אין פורט Exynos מאומת ל-Android 11", self.doc)
         self.assertIn("אין פורט Exynos מאומת ל-Android 11", self.root_readme)
+        self.assertIn("-PbundleGhostLockFork=true", self.root_readme)
+        self.assertIn("אין התקנה שקטה", self.root_readme)
+        self.assertIn("v0.7.0", self.app_readme)
 
     def test_ghostlock_guide_does_not_claim_universal_support(self):
         for token in (
@@ -379,6 +546,10 @@ class GhostLockFeatureTests(unittest.TestCase):
             "bootloop",
             "אינו נבנה כאן",
             "root זמני בלבד",
+            "Shizuku",
+            "KernelSU",
+            "התקנת פורק Android 11",
+            "ההפעלה ידנית בלבד",
         ):
             with self.subTest(token=token):
                 self.assertIn(token, self.ghost)

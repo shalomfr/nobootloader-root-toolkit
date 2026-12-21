@@ -3,7 +3,7 @@
 A companion for on-device, user-authorized diagnostics and for browsing the
 repository's documented tool catalog from the phone itself.
 
-## Scope (v0.6)
+## Scope (v0.7)
 
 - Display device/build information: manufacturer, model, codename, Android,
   SDK, security patch, SoC (API 31+), kernel, ABI, build ID.
@@ -13,9 +13,10 @@ repository's documented tool catalog from the phone itself.
 - Show a bundled catalog of the **14 documented tools**, sorted by how much of
   each workflow can run on the device, with requirements, SU-manager support,
   reboot persistence, and links to the upstream project and this repo's doc.
-- Open an installed tool by verified package name only (currently just
-  `com.littlecodesauce.oplusroot` for Oplus Multi Root); the app never installs
-  or launches anything by an unverified name.
+- Open an installed tool from the catalog by verified package name (currently
+  just `com.littlecodesauce.oplusroot` for Oplus Multi Root). The only other
+  package the app can open is the separately disclosed GhostLock fork
+  (`com.ghostlock.app`); it is never launched automatically.
 - Detect an already installed root manager (Magisk, KernelSU, APatch, `su`).
 - Run **mtk-su** on compatible MediaTek devices to obtain temporary root, and
   run user-entered commands in that root shell (see below).
@@ -25,9 +26,12 @@ repository's documented tool catalog from the phone itself.
   root client (see below).
 - Run read-only **GhostLock (CVE-2026-43499)** triage (kernel range/fixed
   releases, Exynos signal, `CONFIG_FUTEX_PI` when `/proc/config.gz` is
-  readable, ABI/root/upstream-app status) and open the canonical installed
-  GhostLock/LSPrivilege app. It does not bundle, download, or run an exploit
-  payload (see below).
+  readable, ABI/root/app status) and open the canonical installed
+  GhostLock/LSPrivilege app. An opt-in build additionally bundles a
+  checksum-pinned, unverified community Android 11 fork APK that can be handed
+  to Android's package installer after explicit warnings and OS confirmation.
+  The default build bundles no GhostLock payload and nothing runs an exploit
+  automatically (see below).
 - Clearly report unavailable permissions instead of attempting hidden privilege
   escalation.
 
@@ -193,8 +197,10 @@ reports:
   exposes it and SELinux allows the read. Missing/unreadable config is
   reported as unknown (`/proc/config.gz` absent, blocked or without the
   option);
-- `/dev/ashmem` presence (informational only), an existing root manager, and
-  whether the canonical app package is installed.
+- `/dev/ashmem` presence (informational only), an existing root manager,
+  whether the canonical `org.lsposed.lsprivilege` app and the fork
+  `com.ghostlock.app` are installed, and whether this build contains the
+  fork APK asset.
 
 The check never proves device support. The output explicitly says when the
 exact port is missing and that a payload from another device must not be used.
@@ -206,7 +212,29 @@ Other controls:
   when it is already installed. If it is not installed, a dialog explains the
   requirement and offers **דף ההורדות** (the upstream releases page). The
   package is declared in the manifest's `<queries>` block so the lookup works
-  on Android 11+. No other package name is launched.
+  on Android 11+.
+- **התקנת פורק Android 11** appears in the same section. When the opt-in build
+  contains the fork APK it checks Android 11+ (API 30+, the fork's `minSdk`)
+  and first shows the warning dialog. After **המשך להתקנה** it checks the
+  "install unknown apps" permission on API 26+; if the permission is missing it
+  explains why and opens `ACTION_MANAGE_UNKNOWN_APP_SOURCES` for this app. When
+  the user returns with the permission granted, it continues automatically to
+  stage the APK into a `PackageInstaller.Session` on a background thread and
+  commits it with an explicit mutable `PendingIntent` on API 31+ to the
+  non-exported `ApkInstallReceiver`. That receiver opens the package
+  installer's confirmation intent (`STATUS_PENDING_USER_ACTION`), and records
+  the final success/cancellation/failure in preferences for the activity to
+  show in `onResume`. The app never installs silently, never starts the fork
+  after installation, and never runs the exploit itself. The warning names the
+  fork source, pinned commit, package, checksum, license, arm64-only/minSdk 30
+  constraints, Shizuku / KernelSU-family dependencies, unverified status,
+  missing Exynos/Android 11 profile and kernel-panic/bootloop risk. In a build
+  without the asset, the button explains that and links to the fork release and
+  repo.
+- **פתיחת פורק Android 11** opens `com.ghostlock.app` only when it is already
+  installed. Otherwise it explains that the fork is unverified and offers to
+  install the bundled APK (or open the release page when it is not bundled).
+  This package is also in the manifest's `<queries>` block.
 - **מדריך הרצה** shows the steps and limits in-app. **העתקת פקודות ADB** copies
   read-only diagnostics:
   `uname -r`, `getprop ro.build.version.security_patch`,
@@ -216,7 +244,34 @@ Other controls:
 - **חיפוש פורט ב-Finder** opens the Finder with this device's known build
   fields; **דף ההורדות** opens upstream releases.
 - Output is shown in a selectable monospace area with the shared copy/clear
-  buttons, and the relevant buttons are disabled while the check runs.
+  buttons, and the relevant buttons are disabled while triage or APK staging
+  runs.
+
+### Opt-in bundled fork APK
+
+The default debug APK and the `-PbundleMtkSu=true` offline APK contain **no
+GhostLock APK or other GhostLock payload**. A separate opt-in build fetches and
+stages the community fork:
+
+```bash
+gradle assembleDebug -PbundleGhostLockFork=true
+```
+
+The Gradle task `fetchGhostLockFork` downloads that pinned release, verifies
+its SHA-256, and writes it to the generated asset directory (never to
+`src/main`, never to git). CI publishes this build as
+`root-toolkit-companion-debug-ghostlock-fork` and re-checks the asset hash
+inside the APK.
+
+| Field | Value |
+|---|---|
+| Source | `https://github.com/markyogi585-bot/ghostlock-app` (Apache-2.0) |
+| Release / commit | `v1.2-android11` / `9da68bb938af158d8b3f1a67ba7b3445267e748d` |
+| Asset | `GhostLock-release.apk` (staged as asset `ghostlock-fork.apk`) |
+| SHA-256 | `a7659bcfda4a88bcefe59330f42aa8cd5b28e3ebcb0154d82a1cd928a7d0e88e` |
+| Package / version | `com.ghostlock.app` / versionName `1.2`, versionCode `1` |
+| APK metadata | `minSdk = 30` (Android 11+), `targetSdk = 37`, `arm64-v8a` only |
+| Signature | v3-only, self-signed (`CN=GhostLock`); not our signature |
 
 Limits worth knowing:
 
@@ -224,12 +279,32 @@ Limits worth knowing:
   (Android 12+), so it cannot be installed on Android 11. The catalog/docs here
   contain **no verified Exynos port for Android 11 or Galaxy tablets**; a
   matching build-specific port/profile must be found or built before running
-  anything. Community forks are not treated as verified and are not launched.
-- **No exploit payload is bundled or downloaded.** The section adds no `.so`,
-  ELF, APK, shell script or download URL for a GhostLock payload; its only
-  source/status line states that triage is read-only and the upstream app is
-  optional. The upstream NebuSec build/ADB path stays a documented manual
-  workflow in [`docs/cve-2026-43499-ghostlock.md`](../../docs/cve-2026-43499-ghostlock.md).
+  anything.
+- **The fork is unverified.** It is a community repository created in October
+  2026 with a single commit and its release has no project review here. Its
+  `SUPPORTED_DEVICES.md` has no Exynos, Samsung/Galaxy, SM-, or Android 11
+  entry; its built-in profiles cover kernels 5.15, 6.1, 6.6, and 6.12 and
+  Android 13–16. Its manifest requests the Shizuku
+  `moe.shizuku.manager.permission.API_V23` permission and queries several
+  KernelSU-family packages. A mismatched profile can cause a kernel panic or
+  bootloop. Installing it is a user choice made after the warning dialog; it
+  does not make the fork compatible with a Galaxy tablet.
+- **No silent install is possible.** An ordinary Android app cannot install an
+  APK without user confirmation unless it is Device Owner or has root. The
+  manifest's `REQUEST_INSTALL_PACKAGES` permission only allows this app to ask
+  Android to show its installer; Android still requires the unknown-sources
+  grant and the system confirmation screen. The app does not use root or
+  Device Owner to bypass that screen.
+- **Nothing runs automatically.** The APK is stored as a non-compressed asset
+  and copied only into a `PackageInstaller` session when the user confirms the
+  dialog. This app never extracts it as executable code, never loads it into
+  its process and never invokes GhostLock; opening the installed fork is a
+  separate button press. The upstream NebuSec build/ADB path stays a documented
+  manual workflow in
+  [`docs/cve-2026-43499-ghostlock.md`](../../docs/cve-2026-43499-ghostlock.md).
+- Installing or updating the fork requires its own self-signed certificate to
+  match any existing `com.ghostlock.app` install; a signature conflict is
+  reported as an installation failure.
 - Newer Samsung devices need a port matched to their own build; existing
   community ports (e.g. Galaxy A17, A55, S26, Z Fold6) do not transfer between
   kernels/builds.
@@ -263,11 +338,15 @@ installation — no wrapper is committed:
 
 ```bash
 cd app/android
-gradle assembleDebug                      # or open the folder in Android Studio
-gradle assembleDebug -PbundleMtkSu=true   # offline APK with bundled mtk-su
+gradle assembleDebug                                    # default: no GhostLock APK
+gradle assembleDebug -PbundleMtkSu=true                 # offline APK with bundled mtk-su
+gradle assembleDebug -PbundleGhostLockFork=true         # opt-in unverified GhostLock fork APK
+gradle assembleDebug -PbundleMtkSu=true -PbundleGhostLockFork=true  # both
 ```
 
-If your Android Studio ships a newer AGP, update the version in
+Both opt-in Gradle tasks download their pinned artifact, verify its SHA-256,
+and stage it only in `build/generated/`; build artifacts and `.apk` files stay
+untracked. If you use Android Studio with a newer AGP, update the version in
 `build.gradle.kts`; the module has no third-party dependencies.
 
 ## Older Android releases (API 17+)
@@ -280,6 +359,10 @@ later are guarded and fall back to an explicit `unknown` instead of crashing:
   `Build.CPU_ABI`.
 - `Build.SOC_MANUFACTURER` / `Build.SOC_MODEL` (API 31) — omitted below
   Android 12.
+- `PackageInstaller.Session` (API 21), `canRequestPackageInstalls` /
+  `REQUEST_INSTALL_PACKAGES` (API 26) and `PendingIntent.FLAG_MUTABLE` (API 31)
+  are guarded; the fork install path itself is only offered on API 30+ because
+  the fork APK declares `minSdk = 30`. Older devices still get read-only triage.
 - The manifest uses `Theme.DeviceDefault.Light.NoActionBar` (API 14), because
   `Theme.Material.*` requires API 21; the catalog uses `"UTF-8"` instead of
   `StandardCharsets` (API 19), and sorting avoids `Integer.compare` (API 19).
@@ -308,9 +391,11 @@ their buttons: mtk-su runs on MediaTek hardware it recognises (Android 9 or
 older), and the Unisoc-SU section only talks to a reverse shell you started
 yourself in EngineerMode (Android 13 or older). Root lasts until the process or
 connection ends and disappears on reboot. The GhostLock section never obtains
-root itself: it only inspects build/kernel facts and opens an already installed
-canonical upstream app. Other documented workflows (the Qualcomm/Mali drivers,
-PC-assisted chains) remain catalog entries only.
+root itself: it inspects build/kernel facts, opens an already installed
+canonical upstream app, and in the opt-in build may hand the bundled community
+fork APK to Android's package installer after the user accepts the warning and
+the system confirmation screen. Other documented workflows (the Qualcomm/Mali
+drivers, PC-assisted chains) remain catalog entries only.
 
 A catalog entry is not proof of compatibility. Always confirm the exact build
 (`uname -r`, model, SPL) in the Finder and the upstream README before running

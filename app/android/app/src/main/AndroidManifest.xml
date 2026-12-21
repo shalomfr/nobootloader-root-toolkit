@@ -1,6 +1,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <!-- Used only by the MTK-SU section, which fetches its pinned archive on demand. -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Used only to hand the opt-in bundled GhostLock fork APK to Android's
+         package installer. The system still shows its own confirmation screen. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <!-- Needed on Android 11+ so the Finder link can be opened in a browser. -->
     <queries>
         <intent>
@@ -14,6 +17,8 @@
         <package android:name="com.sammy.systools" />
         <!-- Canonical GhostLock / LSPrivilege app (Android 12+ upstream), for the open button. -->
         <package android:name="org.lsposed.lsprivilege" />
+        <!-- Unverified community Android 11 fork, only bundled by the opt-in build. -->
+        <package android:name="com.ghostlock.app" />
     </queries>
     <application
         android:allowBackup="false"
@@ -28,5 +33,9 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <!-- Explicit package-installer callback receiver; not exported. -->
+        <receiver
+            android:name=".ApkInstallReceiver"
+            android:exported="false" />
     </application>
 </manifest>

@@ -13,7 +13,7 @@ metadata report, it discovers boot-related partitions from `/dev/block/by-name`
 and summarizes the security posture (SELinux, verified boot, bootloader lock
 state) using read-only commands only.
 
-The Android companion (v0.6.0) also ships a descriptive catalog of the 14
+The Android companion (v0.7.0) also ships a descriptive catalog of the 14
 documented tools, sorted by whether they run fully on-device, partially
 (port/app exists while the official chain needs ADB), or only with a PC. The
 catalog itself bundles no exploit code and links to upstream repositories and
@@ -29,10 +29,15 @@ shell on `127.0.0.1:1234`, runs the pinned upstream `unisoc-su.sh` (verified by
 SHA-256) and forwards commands to the `cli-pie` cmd_services root client. The
 EngineerMode preparation steps stay manual. Its **GhostLock (CVE-2026-43499)**
 section performs read-only kernel/Exynos/`CONFIG_FUTEX_PI` triage and can open
-the canonical installed LSPrivilege app (`org.lsposed.lsprivilege`); it bundles
-or downloads no GhostLock exploit, and no verified Exynos port exists in the
-docs for Android 11. The module runs from Android 4.2 (API 17) and falls back
-to explicit `unknown` values for build fields that older releases do not
+the canonical installed LSPrivilege app (`org.lsposed.lsprivilege`). The
+default build bundles or downloads no GhostLock exploit, and no verified Exynos
+port exists in the docs for Android 11. A separate opt-in build
+(`-PbundleGhostLockFork=true`) stages a checksum-pinned, unverified community
+Android 11 fork APK (`com.ghostlock.app`, arm64-v8a, `minSdk = 30`) and can hand
+it to Android's package installer after an explicit in-app warning and the
+system confirmation screen; it cannot install silently and never runs the fork
+or exploit automatically. The module runs from Android 4.2 (API 17) and falls
+back to explicit `unknown` values for build fields that older releases do not
 expose.
 
 ## Initial goals
@@ -64,14 +69,18 @@ expose.
   without evidence.
 - Do not guess: unknown properties stay empty and are reported as unknown.
 - The on-device catalog is metadata only and never launches a tool by an
-  unverified package name. On Android the app runs only components it fetches
-  from pinned upstream sources and checks by SHA-256: the `mtk-su` binary
-  (fetched on demand or staged by the opt-in offline build) and the
-  `unisoc-su.sh` script (fetched on demand). Neither is committed to the
-  repository, and nothing runs without the user pressing a button. The
-  GhostLock section runs no payload at all: it only reads build/kernel facts
-  and may open the canonical LSPrivilege package (`org.lsposed.lsprivilege`)
-  when the user has already installed it.
+  unverified package name. The only exception outside the catalog is the
+  separately disclosed GhostLock fork package (`com.ghostlock.app`), which the
+  user may open only after installing it manually. On Android the app runs only
+  components it fetches from pinned upstream sources and checks by SHA-256:
+  the `mtk-su` binary (fetched on demand or staged by the opt-in offline build)
+  and the `unisoc-su.sh` script (fetched on demand). Neither is committed to
+  the repository, and nothing runs without the user pressing a button. The
+  default GhostLock section runs no payload at all and only reads build/kernel
+  facts or opens the canonical LSPrivilege package (`org.lsposed.lsprivilege`)
+  when it is already installed. Its opt-in fork build hands the pinned fork APK
+  to Android's package installer and never loads or runs it itself; an ordinary
+  app cannot bypass the OS confirmation screen.
 
 ## Actual layout
 
@@ -81,7 +90,7 @@ app/
   desktop/                 # Python 3.11+ / PySide6 control center
     main.py                # ADB inspection, partitions, security, JSON report, Finder, CLI
     requirements.txt
-    tests/                 # 64 pure unit tests (no ADB, no PySide6)
+    tests/                 # 74 pure unit tests (no ADB, no PySide6)
   android/                 # Java companion: build info + on-device tool catalog
     settings.gradle.kts
     build.gradle.kts
@@ -94,7 +103,9 @@ app/
         Device.java                # ABI fallback + MediaTek/Unisoc detection
         Shell.java                 # process runner with a timeout
         RootDetector.java          # existing root manager detection
-        GhostLock.java             # read-only CVE-2026-43499 triage + upstream app hand-off
+        GhostLock.java             # read-only CVE-2026-43499 triage + fork metadata/warning
+        ApkInstaller.java          # hands the opt-in bundled fork APK to PackageInstaller
+        ApkInstallReceiver.java    # explicit installer-result receiver (not exported)
         MtkSuProvider.java         # pinned mtk-su archive download / offline asset
         MtkSuRunner.java           # mtk-su compatibility and -c runner
         UnisocSuRunner.java        # unisoc-su compatibility + pinned script

@@ -14,13 +14,15 @@ import java.util.regex.Pattern;
 import java.util.zip.GZIPInputStream;
 
 /**
- * Read-only GhostLock (CVE-2026-43499) triage and upstream-app hand-off.
+ * GhostLock (CVE-2026-43499) read-only triage and optional APK hand-off.
  *
  * GhostLock is a per-build kernel exploit: the offsets must come from the exact
  * boot image/kernel of the device, and a wrong port can panic the kernel or
- * bootloop the device. No exploit binary is bundled or downloaded here. This
- * class only inspects public build data and, when the canonical upstream app is
- * already installed, lets the activity open it.
+ * bootloop the device. This class never executes an exploit. The default build
+ * bundles no payload; an opt-in build may bundle the checksum-pinned community
+ * Android 11 fork APK, which the activity can hand to Android's package
+ * installer after explicit user confirmation. The canonical LSPrivilege app is
+ * only opened when already installed.
  */
 final class GhostLock {
 
@@ -31,6 +33,24 @@ final class GhostLock {
     static final String APP_REPO_URL = "https://github.com/LSPosed/LSPrivilege";
     static final String APP_RELEASES_URL =
             "https://github.com/LSPosed/LSPrivilege/releases/latest";
+
+    /**
+     * Community Android 11 fork (minSdk 30, arm64-v8a only). It is unverified
+     * by this project and is bundled only by the opt-in Gradle build. These
+     * values must match the APK asset and the Gradle fetch task.
+     */
+    static final String FORK_PACKAGE = "com.ghostlock.app";
+    static final String FORK_VERSION = "1.2";
+    static final String FORK_TAG = "v1.2-android11";
+    static final String FORK_REPO_URL =
+            "https://github.com/markyogi585-bot/ghostlock-app";
+    static final String FORK_RELEASE_URL =
+            "https://github.com/markyogi585-bot/ghostlock-app/releases/tag/v1.2-android11";
+    static final String FORK_COMMIT =
+            "9da68bb938af158d8b3f1a67ba7b3445267e748d";
+    static final String FORK_ASSET_NAME = "ghostlock-fork.apk";
+    static final String FORK_SHA256 =
+            "a7659bcfda4a88bcefe59330f42aa8cd5b28e3ebcb0154d82a1cd928a7d0e88e";
 
     static final String EXPLOIT_REPO_URL =
             "https://github.com/NebuSec/CyberMeowfia/tree/main/IonStack/CVE-2026-43499";
@@ -267,8 +287,16 @@ final class GhostLock {
     }
 
     static boolean isUpstreamAppInstalled(Context context) {
+        return isPackageInstalled(context, APP_PACKAGE);
+    }
+
+    static boolean isForkInstalled(Context context) {
+        return isPackageInstalled(context, FORK_PACKAGE);
+    }
+
+    private static boolean isPackageInstalled(Context context, String packageName) {
         try {
-            context.getPackageManager().getPackageInfo(APP_PACKAGE, 0);
+            context.getPackageManager().getPackageInfo(packageName, 0);
             return true;
         } catch (Exception exc) {
             return false;
@@ -284,8 +312,12 @@ final class GhostLock {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
             note.append("אפליקציית LSPrivilege הרשמית (")
                     .append(APP_PACKAGE)
-                    .append(") דורשת Android 12+ (minSdk 31), כך שאין אפליקציית GhostLock "
-                            + "רשמית מאומתת ל-Android 11. ");
+                    .append(") דורשת Android 12+ (minSdk 31), ולכן אינה מותקנת ב-Android 11. ")
+                    .append("פורק קהילתי GhostLock Android 11 (")
+                    .append(FORK_PACKAGE)
+                    .append(", minSdk 30, arm64-v8a) אינו מאומת על ידינו; ברשימת ההתקנים "
+                            + "הנתמכים שלו אין Exynos, Samsung/Galaxy או פרופיל Android 11 "
+                            + "(הפרופילים המובנים מיועדים לקרנלי Android 13–16). ");
             if (!exynosEvidence.isEmpty()) {
                 note.append("בתיעוד אין פורט Exynos מאומת ל-Android 11 או לטבלט Galaxy. ");
             }
@@ -296,6 +328,23 @@ final class GhostLock {
         return note.toString();
     }
 
+    static String forkWarning() {
+        return "האפליקציה המצורפת: GhostLock " + FORK_VERSION
+                + " (Android 11 fork) מהמאגר " + FORK_REPO_URL
+                + " (commit " + FORK_COMMIT + "), חבילה " + FORK_PACKAGE
+                + ", minSdk 30, arm64-v8a, רישיון Apache-2.0.\n"
+                + "ה-APK נבדק לפי SHA-256 בעת הבנייה: " + FORK_SHA256 + ".\n\n"
+                + "אזהרה: זהו פורק קהילתי שלא נבדק על ידינו (מאגר עם commit יחיד, "
+                + "חתימה עצמית). הוא משתמש בהרשאת Shizuku ובודק חבילות של משפחת "
+                + "KernelSU; לפי הפרופיל ייתכן שיידרש Shizuku או מנהל KernelSU-family תואם. "
+                + "ברשימת ההתקנים הנתמכים שלו אין Exynos, Samsung/Galaxy או פרופיל "
+                + "Android 11; הפרופילים המובנים מיועדים לקרנלי Android 13–16. "
+                + "התאמה ל-build שלכם אינה ידועה, ופורט/פרופיל שגוי עלול לגרום ל-kernel "
+                + "panic או bootloop.\n\n"
+                + "הכפתור רק מעביר את ה-APK למתקין של אנדרואיד; צריך לאשר במסך המערכת. "
+                + "האפליקציה לא תופעל ולא תריץ ניצול אוטומטית.";
+    }
+
     static String probe(Context context) {
         StringBuilder text = new StringBuilder();
         String kernel = kernel();
@@ -303,6 +352,8 @@ final class GhostLock {
         String exynos = exynosEvidence();
         FutexState futex = futexPi();
         boolean appInstalled = isUpstreamAppInstalled(context);
+        boolean forkInstalled = isForkInstalled(context);
+        boolean forkBundled = ApkInstaller.isBundled(context);
         String manager = RootDetector.manager();
 
         text.append("=== GhostLock (CVE-2026-43499) — בדיקת התאמה ===\n");
@@ -322,6 +373,10 @@ final class GhostLock {
                 ? "לא זוהה" : "כן (" + manager + ")").append("\n");
         text.append("אפליקציית LSPrivilege (").append(APP_PACKAGE).append("): ")
                 .append(appInstalled ? "מותקנת" : "לא מותקנת").append("\n");
+        text.append("פורק GhostLock Android 11 (").append(FORK_PACKAGE).append("): ")
+                .append(forkInstalled ? "מותקן (לא מאומת)"
+                        : (forkBundled ? "לא מותקן; ה-APK מצורף ל-build"
+                                : "לא מותקן; ה-APK אינו מצורף ל-build זה")).append("\n");
         text.append("\nסטטוס קרנל [").append(verdict.status).append("]: ")
                 .append(verdict.reason).append("\n");
         text.append("\nפורט ואפליקציה: ").append(portNote(exynos)).append("\n");
@@ -360,18 +415,24 @@ final class GhostLock {
                 + "למכשירים כמו Galaxy A17/A55/S26/Fold6 ועוד; אין בתיעוד פורט Exynos מאומת "
                 + "ל-Android 11 או לטבלט Galaxy.\n\n"
                 + "3. אם נמצא פורט/פרופיל ל-build שלכם:\n"
-                + "   • חלק מהפורטים דורשים מנהל KernelSU-family תואם (למשל late-load של ksud). "
-                + "התקינו רק מנהל שתואם לפורט ולמכשיר.\n"
+                + "   • חלק מהפורטים דורשים Shizuku או מנהל KernelSU-family תואם (למשל "
+                + "late-load של ksud). התקינו רק כלי/מנהל שתואם לפורט ולמכשיר.\n"
                 + "   • אפליקציית LSPrivilege הרשמית (org.lsposed.lsprivilege) דורשת Android 12+ "
-                + "(minSdk 31) ופרופיל מתאים; ב-Android 11 היא לא תותקן. פורקים קהילתיים "
-                + "אינם מאומתים על ידינו.\n"
+                + "(minSdk 31) ופרופיל מתאים; ב-Android 11 היא לא תותקן. פורק קהילתי "
+                + "GhostLock Android 11 (com.ghostlock.app) נארז רק ב-build אופציונלי והוא "
+                + "לא נבדק על ידינו: arm64-v8a בלבד, משתמש בהרשאת Shizuku ובודק חבילות "
+                + "של משפחת KernelSU, אין ברשימת התקנים Exynos, Samsung/Galaxy "
+                + "או פרופיל Android 11, ופורט שגוי עלול לגרום ל-kernel panic או bootloop. "
+                + "\"התקנת פורק Android 11\" מעבירה את ה-APK למתקין של אנדרואיד וצריך לאשר "
+                + "במסך המערכת; ההפעלה ידנית בלבד.\n"
                 + "   • אם האפליקציה הרשמית מותקנת, \"פתיחת GhostLock App\" פותחת אותה. אחרת "
                 + "אפשר לפתוח את דף ההורדות מהסעיף.\n"
                 + "   • מסלול ADB upstream של NebuSec בונה preload.so ל-target מתוך CyberMeowfia "
                 + "וטוען אותו ב-LD_PRELOAD; הפקודות והמגבלות מתועדות ב-"
                 + "docs/cve-2026-43499-ghostlock.md. הוא אינו נבנה כאן ואינו מובטח לכל מכשיר.\n\n"
-                + "4. אחרי הרצה מוצלחת: root זמני בלבד, ונעלם ב-reboot. אין להתקין אפליקציה "
-                + "לא מאומתת שטוענת לתמיכה בלי לבדוק את המקור והפרופיל.\n\n"
+                + "4. אחרי הרצה מוצלחת: root זמני בלבד, ונעלם ב-reboot. הפורק נארז לבקשתכם "
+                + "ואינו מאומת; בדקו את המקור והפרופיל לפני הרצה, ואל תתקינו אפליקציות "
+                + "נוספות לא מאומתות.\n\n"
                 + "5. פקודות אבחון ADB בקריאה בלבד זמינות בכפתור \"העתקת פקודות ADB\".";
     }
 

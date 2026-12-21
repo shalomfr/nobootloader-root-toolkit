@@ -59,6 +59,53 @@ val fetchMtkSu = tasks.register("fetchMtkSu") {
     }
 }
 
+// The unverified community GhostLock Android 11 fork is also never committed.
+// Building with -PbundleGhostLockFork=true downloads the pinned release APK,
+// verifies its SHA-256 and stages it as an asset. The app only hands that APK
+// to Android's package installer after explicit user confirmation; it never
+// runs the exploit itself.
+val ghostLockForkApkUrl =
+    "https://github.com/markyogi585-bot/ghostlock-app/releases/download/v1.2-android11/GhostLock-release.apk"
+val ghostLockForkApkSha256 =
+    "a7659bcfda4a88bcefe59330f42aa8cd5b28e3ebcb0154d82a1cd928a7d0e88e"
+val bundleGhostLockFork =
+    (findProperty("bundleGhostLockFork") as String?)?.toBoolean() ?: false
+val ghostLockForkAssets = layout.buildDirectory.dir("generated/ghostLockForkAssets")
+
+val fetchGhostLockFork = tasks.register("fetchGhostLockFork") {
+    description = "Downloads and verifies the pinned community GhostLock Android 11 APK for opt-in packaging."
+    val output = ghostLockForkAssets
+    outputs.dir(output)
+    doLast {
+        val target: File = output.get().asFile
+        target.deleteRecursively()
+        target.mkdirs()
+
+        val apk = File(temporaryDir, "ghostlock-fork.apk")
+        URI(ghostLockForkApkUrl).toURL().openStream().use { input ->
+            apk.outputStream().use { sink -> input.copyTo(sink) }
+        }
+
+        val digest = MessageDigest.getInstance("SHA-256")
+        apk.inputStream().use { stream ->
+            val buffer = ByteArray(8192)
+            while (true) {
+                val read = stream.read(buffer)
+                if (read <= 0) break
+                digest.update(buffer, 0, read)
+            }
+        }
+        val actual = digest.digest().joinToString("") { "%02x".format(it.toInt() and 0xFF) }
+        if (!actual.equals(ghostLockForkApkSha256, ignoreCase = true)) {
+            throw GradleException(
+                "GhostLock fork APK checksum mismatch: expected $ghostLockForkApkSha256, got $actual"
+            )
+        }
+
+        apk.copyTo(File(target, "ghostlock-fork.apk"), overwrite = true)
+    }
+}
+
 android {
     namespace = "org.nobootloader.roottoolkit"
     compileSdk = 35
@@ -67,8 +114,8 @@ android {
         applicationId = "org.nobootloader.roottoolkit"
         minSdk = 17
         targetSdk = 35
-        versionCode = 6
-        versionName = "0.6.0"
+        versionCode = 7
+        versionName = "0.7.0"
     }
 
     compileOptions {
@@ -76,11 +123,25 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
+    androidResources {
+        // Keep the bundled APK uncompressed so PackageInstaller can stream it
+        // with a known size through AssetFileDescriptor.
+        noCompress += "apk"
+    }
+
     if (bundleMtkSu) {
         sourceSets.getByName("main").assets.srcDir(mtkSuAssets)
     }
+    if (bundleGhostLockFork) {
+        sourceSets.getByName("main").assets.srcDir(ghostLockForkAssets)
+    }
 }
 
-if (bundleMtkSu) {
-    tasks.matching { it.name == "preBuild" }.configureEach { dependsOn(fetchMtkSu) }
+tasks.matching { it.name == "preBuild" }.configureEach {
+    if (bundleMtkSu) {
+        dependsOn(fetchMtkSu)
+    }
+    if (bundleGhostLockFork) {
+        dependsOn(fetchGhostLockFork)
+    }
 }

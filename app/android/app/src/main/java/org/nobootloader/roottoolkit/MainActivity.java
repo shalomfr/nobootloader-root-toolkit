@@ -39,8 +39,10 @@ import java.util.Locale;
  * shell to uid 0 on compatible MediaTek devices, and the Unisoc-SU section
  * drives the EngineerMode reverse shell and the cmd_services root client on
  * compatible Unisoc devices — both only when the user presses a button.
- * GhostLock is not a portable payload: its section only performs read-only
- * build/kernel triage and can open the canonical upstream app when installed.
+ * GhostLock is not a portable payload: its section performs read-only
+ * build/kernel triage, can open the canonical upstream app when installed, and
+ * can hand an opt-in bundled community Android 11 fork APK to Android's package
+ * installer after explicit user confirmation. It never runs the exploit itself.
  */
 public final class MainActivity extends Activity {
 
@@ -80,7 +82,10 @@ public final class MainActivity extends Activity {
     private TextView ghostLockOutput;
     private Button ghostLockCheckButton;
     private Button ghostLockOpenButton;
+    private Button ghostLockForkInstallButton;
+    private Button ghostLockForkOpenButton;
     private boolean ghostLockBusy;
+    private boolean ghostLockRetryInstall;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -133,7 +138,8 @@ public final class MainActivity extends Activity {
         TextView catalogHint = new TextView(this);
         catalogHint.setText("הקטלוג תיאורי בלבד ואינו מכיל קוד ניצול או בינאריים. "
                 + "הסעיפים MTK-SU ו-Unisoc-SU שלמעלה מורידים את הרכיבים המוצמדים "
-                + "מהמקור רק כשאתם מבקשים. את כל כלי אחר אשרו ב-Finder לפני הרצה.");
+                + "מהמקור רק כשאתם מבקשים, ו-build אופציונלי של GhostLock נושא APK של "
+                + "פורק Android 11 לא מאומת. את כל כלי אחר אשרו ב-Finder לפני הרצה.");
         catalogHint.setTextSize(13);
         catalogHint.setPadding(0, 0, 0, pad / 2);
         layout.addView(catalogHint);
@@ -813,11 +819,10 @@ public final class MainActivity extends Activity {
         layout.addView(title);
 
         TextView hint = new TextView(this);
-        hint.setText("בדיקת התאמה ופתיחת אפליקציית GhostLock מותקנת. האפליקציה אינה אורזת "
-                + "או מורידה קוד ניצול ואין כאן כפתור הרצה כללי: GhostLock דורש פורט/offsets "
-                + "לפי build מדויק, ופורט שגוי עלול לגרום ל-kernel panic או bootloop. "
-                + "אפליקציית LSPrivilege הרשמית דורשת Android 12+, ובתיעוד אין פורט Exynos "
-                + "מאומת ל-Android 11 או לטבלט Galaxy.");
+        hint.setText("בדיקת התאמה בקריאה בלבד, פתיחת LSPrivilege רשמי מותקן (Android 12+), "
+                + "ואפשרות להתקין APK מצורף של פורק קהילתי Android 11 (לא מאומת, arm64-v8a, "
+                + "ללא פרופיל Exynos/Android 11). אין כפתור הרצת ניצול ואין הרצה אוטומטית: "
+                + "פורט/offsets שגויים עלולים לגרום ל-kernel panic או bootloop.");
         hint.setTextSize(13);
         layout.addView(hint);
 
@@ -842,16 +847,24 @@ public final class MainActivity extends Activity {
 
         LinearLayout row2 = new LinearLayout(this);
         row2.setOrientation(LinearLayout.HORIZONTAL);
-        addDialogButton(row2, "מדריך הרצה", v -> showGhostLockGuide());
-        addDialogButton(row2, "העתקת פקודות ADB",
-                v -> copyText("פקודות אבחון GhostLock ל-ADB", GhostLock.DIAGNOSTIC_COMMANDS));
+        ghostLockForkInstallButton = addDialogButton(row2, "התקנת פורק Android 11",
+                v -> installGhostLockFork());
+        ghostLockForkOpenButton = addDialogButton(row2, "פתיחת פורק Android 11",
+                v -> openGhostLockFork());
         layout.addView(row2);
 
         LinearLayout row3 = new LinearLayout(this);
         row3.setOrientation(LinearLayout.HORIZONTAL);
-        addDialogButton(row3, "חיפוש פורט ב-Finder", v -> openUrl(finderUrl));
-        addDialogButton(row3, "דף ההורדות", v -> openUrl(GhostLock.APP_RELEASES_URL));
+        addDialogButton(row3, "מדריך הרצה", v -> showGhostLockGuide());
+        addDialogButton(row3, "העתקת פקודות ADB",
+                v -> copyText("פקודות אבחון GhostLock ל-ADB", GhostLock.DIAGNOSTIC_COMMANDS));
         layout.addView(row3);
+
+        LinearLayout row4 = new LinearLayout(this);
+        row4.setOrientation(LinearLayout.HORIZONTAL);
+        addDialogButton(row4, "חיפוש פורט ב-Finder", v -> openUrl(finderUrl));
+        addDialogButton(row4, "דף ההורדות", v -> openUrl(GhostLock.APP_RELEASES_URL));
+        layout.addView(row4);
 
         ghostLockOutput = new TextView(this);
         ghostLockOutput.setTextSize(12);
@@ -865,11 +878,16 @@ public final class MainActivity extends Activity {
         if (ghostLockSource == null) {
             return;
         }
-        boolean installed = isInstalled(GhostLock.APP_PACKAGE);
-        ghostLockSource.setText("מנוע GhostLock: בדיקת התאמה בקריאה בלבד · אפליקציית LSPrivilege ("
+        boolean upstream = isInstalled(GhostLock.APP_PACKAGE);
+        boolean forkInstalled = isInstalled(GhostLock.FORK_PACKAGE);
+        boolean forkBundled = ApkInstaller.isBundled(this);
+        ghostLockSource.setText("מנוע GhostLock: בדיקת התאמה בקריאה בלבד · LSPrivilege ("
                 + ltr(GhostLock.APP_PACKAGE) + "): "
-                + (installed ? "מותקנת" : "לא מותקנת")
-                + " · קוד ניצול אינו נארז ב-APK ואינו יורד אוטומטית");
+                + (upstream ? "מותקן" : "לא מותקן")
+                + " · פורק Android 11 (" + ltr(GhostLock.FORK_PACKAGE) + "): "
+                + (forkInstalled ? "מותקן" : "לא מותקן")
+                + " · " + (forkBundled ? "APK הפורק מצורף ל-build" : "APK הפורק אינו מצורף")
+                + " (לא מאומת; התקנה רק בלחיצה ובאישור אנדרואיד, ללא הרצה אוטומטית)");
     }
 
     private void setGhostLockBusy(final boolean busy) {
@@ -879,6 +897,12 @@ public final class MainActivity extends Activity {
         }
         if (ghostLockOpenButton != null) {
             ghostLockOpenButton.setEnabled(!busy);
+        }
+        if (ghostLockForkInstallButton != null) {
+            ghostLockForkInstallButton.setEnabled(!busy);
+        }
+        if (ghostLockForkOpenButton != null) {
+            ghostLockForkOpenButton.setEnabled(!busy);
         }
     }
 
@@ -926,13 +950,145 @@ public final class MainActivity extends Activity {
                 .setTitle("GhostLock App לא מותקן")
                 .setMessage("לא נמצאה האפליקציה הרשמית " + ltr(GhostLock.APP_PACKAGE)
                         + " (LSPrivilege).\n\nהיא דורשת Android 12+ (minSdk 31) ופרופיל "
-                        + "תואם ל-build; ב-Android 11 היא לא תותקן. אם יש לכם מכשיר ופרופיל "
-                        + "מתאימים, אפשר לפתוח את דף ההורדות. פורקים קהילתיים אינם נבדקו "
-                        + "על ידינו ואינם מופעלים מכאן.")
+                        + "תואם ל-build, ולכן ב-Android 11 היא לא תותקן. לכך יש כפתור נפרד "
+                        + "להתקנת פורק קהילתי Android 11 (לא מאומת), או לפתוח את דף ההורדות. "
+                        + "אף אפליקציה אינה מופעלת אוטומטית.")
                 .setPositiveButton("דף ההורדות",
                         (dialog, which) -> openUrl(GhostLock.APP_RELEASES_URL))
                 .setNegativeButton("סגירה", null)
                 .show();
+    }
+
+    private void installGhostLockFork() {
+        if (ghostLockBusy) {
+            return;
+        }
+        if (!ApkInstaller.isBundled(this)) {
+            new AlertDialog.Builder(this)
+                    .setTitle("APK הפורק אינו מצורף")
+                    .setMessage("ה-build הזה אינו כולל את APK של פורק GhostLock Android 11. "
+                            + "אפשר לבנות עם -PbundleGhostLockFork=true או לפתוח את דף "
+                            + "המהדורה של הפורק. הפורק אינו מאומת ועלול לגרום ל-kernel "
+                            + "panic או bootloop.")
+                    .setPositiveButton("דף הפורק",
+                            (dialog, which) -> openUrl(GhostLock.FORK_RELEASE_URL))
+                    .setNeutralButton("מאגר המקור",
+                            (dialog, which) -> openUrl(GhostLock.FORK_REPO_URL))
+                    .setNegativeButton("סגירה", null)
+                    .show();
+            return;
+        }
+        if (Build.VERSION.SDK_INT < 30) {
+            ghostLockStatus.setText("הפורק דורש Android 11+ (minSdk 30); המכשיר מריץ API "
+                    + Build.VERSION.SDK_INT + ".");
+            return;
+        }
+        new AlertDialog.Builder(this)
+                .setTitle("התקנת פורק GhostLock Android 11 (לא מאומת)")
+                .setMessage(GhostLock.forkWarning())
+                .setPositiveButton("המשך להתקנה",
+                        (dialog, which) -> continueGhostLockForkInstall())
+                .setNegativeButton("ביטול", null)
+                .show();
+    }
+
+    private void continueGhostLockForkInstall() {
+        if (ghostLockBusy) {
+            return;
+        }
+        if (!ApkInstaller.canInstall(this)) {
+            ghostLockRetryInstall = true;
+            new AlertDialog.Builder(this)
+                    .setTitle("נדרש אישור להתקנת APK")
+                    .setMessage("כדי להתקין את ה-APK המצורף, אנדרואיד דורשת לאשר לאפליקציה הזו "
+                            + "\"התקנת אפליקציות לא מוכרות\". ייפתח מסך ההגדרות; אחרי האישור "
+                            + "נחזור לכאן וההעברה למתקין תתחיל אוטומטית (עדיין תידרשו לאשר "
+                            + "במסך המערכת).")
+                    .setPositiveButton("פתיחת ההגדרות", (dialog, which) -> {
+                        ghostLockStatus.setText("פותח את הגדרות התקנת אפליקציות לא מוכרות...");
+                        ApkInstaller.openInstallPermissionSettings(this);
+                    })
+                    .setNegativeButton("ביטול", (dialog, which) -> ghostLockRetryInstall = false)
+                    .show();
+            return;
+        }
+        startGhostLockForkInstall();
+    }
+
+    private void startGhostLockForkInstall() {
+        if (ghostLockBusy) {
+            return;
+        }
+        setGhostLockBusy(true);
+        ghostLockStatus.setText("מעביר את ה-APK המצורף למתקין של אנדרואיד...");
+        new Thread(() -> {
+            final String error = ApkInstaller.installBundledFork(this);
+            runOnUiThread(() -> {
+                setGhostLockBusy(false);
+                if (error != null) {
+                    if (ghostLockStatus != null) {
+                        ghostLockStatus.setText(error);
+                    }
+                    Toast.makeText(this, error, Toast.LENGTH_LONG).show();
+                } else if (ghostLockStatus != null) {
+                    ghostLockStatus.setText("ה-APK המצורף הועבר למתקין של אנדרואיד. "
+                            + "אשרו את ההתקנה במסך המערכת.");
+                }
+                refreshGhostLockSource();
+            });
+        }).start();
+    }
+
+    private void openGhostLockFork() {
+        if (isInstalled(GhostLock.FORK_PACKAGE)) {
+            openPackage(GhostLock.FORK_PACKAGE);
+            return;
+        }
+        String message = "פורק GhostLock Android 11 (" + ltr(GhostLock.FORK_PACKAGE)
+                + ") אינו מותקן. זהו פורק קהילתי לא מאומת; הוא אינו מופעל אוטומטית "
+                + "ואין להריץ בו פרופיל שאינו תואם ל-build המדויק.";
+        if (ApkInstaller.isBundled(this)) {
+            new AlertDialog.Builder(this)
+                    .setTitle("הפורק לא מותקן")
+                    .setMessage(message
+                            + "\n\nאפשר להתחיל בהתקנת ה-APK המצורף (נדרש אישור במסך המערכת).")
+                    .setPositiveButton("התקנת ה-APK המצורף",
+                            (dialog, which) -> installGhostLockFork())
+                    .setNegativeButton("סגירה", null)
+                    .show();
+        } else {
+            new AlertDialog.Builder(this)
+                    .setTitle("הפורק לא מותקן")
+                    .setMessage(message
+                            + "\n\nה-APK אינו מצורף ל-build הזה; אפשר לפתוח את דף המהדורה.")
+                    .setPositiveButton("דף הפורק",
+                            (dialog, which) -> openUrl(GhostLock.FORK_RELEASE_URL))
+                    .setNegativeButton("סגירה", null)
+                    .show();
+        }
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (ghostLockRetryInstall) {
+            ghostLockRetryInstall = false;
+            if (ApkInstaller.canInstall(this)) {
+                // The full fork warning was already accepted before Settings
+                // opened, so continue with the hand-off to the system installer.
+                startGhostLockForkInstall();
+            } else if (ghostLockStatus != null) {
+                ghostLockStatus.setText("ההתקנה לא החלה: עדיין לא אושרה התקנת אפליקציות "
+                        + "לא מוכרות עבור האפליקציה.");
+            }
+        }
+        String installResult = ApkInstaller.takeResult(this);
+        if (installResult != null && ghostLockStatus != null) {
+            ghostLockStatus.setText(installResult);
+        }
+        if (ghostLockSource != null) {
+            refreshGhostLockSource();
+        }
     }
 
     private void showGhostLockGuide() {
@@ -1073,8 +1229,9 @@ public final class MainActivity extends Activity {
                 + "למטה יכול לבקש root זמני במכשירי MediaTek תואמים, וסעיף Unisoc-SU "
                 + "מפעיל את ה-reverse shell של EngineerMode ואת לקוח ה-root של "
                 + "cmd_services במכשירי Unisoc תואמים — שניהם רק בלחיצת כפתור. "
-                + "סעיף GhostLock הוא בדיקת התאמה בקריאה בלבד ופתיחת אפליקציית "
-                + "LSPrivilege מותקנת; הוא אינו מריץ ניצול.");
+                + "סעיף GhostLock הוא בדיקת התאמה בקריאה בלבד, פתיחת LSPrivilege מותקנת, "
+                + "ואפשרות להעביר APK מצורף של פורק קהילתי לא מאומת למתקין אנדרואיד "
+                + "לאחר אישור המשתמש; הוא אינו מריץ ניצול.");
         return text.toString();
     }
 
