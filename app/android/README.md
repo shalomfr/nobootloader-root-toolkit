@@ -252,6 +252,12 @@ Other controls:
   is already installed; otherwise it explains the manager's role and offers to
   install the bundled APK or open the release page. The package is declared in
   the manifest's `<queries>` block.
+- **בחירת מודול kernelsu.ko חיצוני** allows selecting a custom-compiled
+  KernelSU module from the device's storage and copies it to
+  `/sdcard/kernelsu.ko`. This is the recommended path for Android 11/pre-GKI
+  devices where bundled KMIs do not match. Triage reports when a module is
+  staged, and **העתקת פקודות ADB** includes the `insmod` lines. Selecting a
+  mismatched module causes an immediate kernel panic.
 - **מדריך הרצה** shows the steps and limits in-app. **העתקת פקודות ADB** copies
   read-only diagnostics:
   `uname -r`, `getprop ro.build.version.security_patch`,

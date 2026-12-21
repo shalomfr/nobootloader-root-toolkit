@@ -6,6 +6,11 @@
          its own confirmation screen. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <!-- Needed on Android 11+ so the Finder link can be opened in a browser. -->
+    <!-- Required to stage external kernelsu.ko modules for Android 11. -->
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" />
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE"
+                     android:maxSdkVersion="28" />
+
     <queries>
         <intent>
             <action android:name="android.intent.action.VIEW" />

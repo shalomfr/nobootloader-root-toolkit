@@ -58,15 +58,22 @@ final class GhostLock {
     static final String DOC_URL =
             "https://github.com/unisocsu/nobootloader-root-toolkit/blob/main/docs/cve-2026-43499-ghostlock.md";
 
-    /** Read-only ADB diagnostics. The first three commands are from the repo docs. */
-    static final String DIAGNOSTIC_COMMANDS =
-            "uname -r\n"
-            + "getprop ro.build.version.security_patch\n"
-            + "getprop ro.product.device\n"
-            + "getprop ro.board.platform\n"
-            + "getprop ro.hardware\n"
-            + "zcat /proc/config.gz | grep CONFIG_FUTEX_PI\n"
-            + "ls -l /dev/ashmem\n";
+    static String adbCommands() {
+        StringBuilder sb = new StringBuilder();
+        sb.append("adb shell uname -r\n");
+        sb.append("adb shell getprop ro.build.version.security_patch\n");
+        sb.append("adb shell getprop ro.product.device\n");
+        sb.append("adb shell getprop ro.board.platform\n");
+        sb.append("adb shell getprop ro.hardware\n");
+        sb.append("adb shell \"zcat /proc/config.gz | grep CONFIG_FUTEX_PI\"\n");
+        sb.append("adb shell ls -l /dev/ashmem");
+        if (isExternalModuleStaged()) {
+            sb.append("\n\n# טעינת מודול KernelSU חיצוני (אחרי השגת root זמני):\n");
+            sb.append("adb shell cp /sdcard/kernelsu.ko /data/local/tmp/kernelsu.ko\n");
+            sb.append("adb shell insmod /data/local/tmp/kernelsu.ko");
+        }
+        return sb.toString();
+    }
 
     private static final Pattern VERSION =
             Pattern.compile("(\\d+)\\.(\\d+)(?:\\.(\\d+))?");
@@ -75,6 +82,16 @@ final class GhostLock {
             "6.1.175, 6.6.140, 6.12.86, 6.18.27, 7.0.4";
 
     private GhostLock() {
+    }
+
+    public static boolean isExternalModuleStaged() {
+        try {
+            java.io.File file = new java.io.File(
+                    android.os.Environment.getExternalStorageDirectory(), "kernelsu.ko");
+            return file.exists() && file.isFile();
+        } catch (Exception ignored) {
+            return false;
+        }
     }
 
     static final class KernelVerdict {
@@ -361,6 +378,7 @@ final class GhostLock {
         boolean forkBundled = ApkInstaller.isBundled(context, FORK_ASSET_NAME);
         boolean managerInstalled = KernelSuManager.isInstalled(context);
         boolean managerBundled = ApkInstaller.isBundled(context, KernelSuManager.ASSET_NAME);
+        boolean externalModule = isExternalModuleStaged();
         String manager = RootDetector.manager();
 
         text.append("=== GhostLock (CVE-2026-43499) — בדיקת התאמה ===\n");
@@ -388,6 +406,9 @@ final class GhostLock {
                 .append(managerInstalled ? "מותקן"
                         : (managerBundled ? "לא מותקן; ה-APK מצורף ל-build"
                                 : "לא מותקן; ה-APK אינו מצורף ל-build זה")).append("\n");
+        if (externalModule) {
+            text.append("מודול חיצוני מוכן: /sdcard/kernelsu.ko\n");
+        }
         if (managerInstalled) {
             text.append("הערה: התקנת מנהל KernelSU-family לבדה אינה מעניקה root; נדרשים ")
                     .append("ניצול ופרופיל/ksud תואמים.\n");

@@ -20,6 +20,7 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
+import java.io.InputStream;
 
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -91,8 +92,11 @@ public final class MainActivity extends Activity {
     private Button ghostLockForkOpenButton;
     private Button ghostLockKernelSuInstallButton;
     private Button ghostLockKernelSuOpenButton;
+    private Button ghostLockExternalModuleButton;
     private boolean ghostLockBusy;
     private int ghostLockRetryInstall = RETRY_NONE;
+
+    private static final int REQUEST_CHOOSE_KO = 1003;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -870,11 +874,17 @@ public final class MainActivity extends Activity {
                 v -> openKernelSuManager());
         layout.addView(row2b);
 
+        LinearLayout row2c = new LinearLayout(this);
+        row2c.setOrientation(LinearLayout.HORIZONTAL);
+        ghostLockExternalModuleButton = addDialogButton(row2c, "בחירת מודול kernelsu.ko חיצוני",
+                v -> chooseExternalModule());
+        layout.addView(row2c);
+
         LinearLayout row3 = new LinearLayout(this);
         row3.setOrientation(LinearLayout.HORIZONTAL);
         addDialogButton(row3, "מדריך הרצה", v -> showGhostLockGuide());
         addDialogButton(row3, "העתקת פקודות ADB",
-                v -> copyText("פקודות אבחון GhostLock ל-ADB", GhostLock.DIAGNOSTIC_COMMANDS));
+                v -> copyText("פקודות אבחון GhostLock ל-ADB", GhostLock.adbCommands()));
         layout.addView(row3);
 
         LinearLayout row4 = new LinearLayout(this);
@@ -900,17 +910,24 @@ public final class MainActivity extends Activity {
         boolean forkBundled = ApkInstaller.isBundled(this, GhostLock.FORK_ASSET_NAME);
         boolean managerInstalled = KernelSuManager.isInstalled(this);
         boolean managerBundled = ApkInstaller.isBundled(this, KernelSuManager.ASSET_NAME);
-        ghostLockSource.setText("מנוע GhostLock: בדיקת התאמה בקריאה בלבד · LSPrivilege ("
-                + ltr(GhostLock.APP_PACKAGE) + "): "
-                + (upstream ? "מותקן" : "לא מותקן")
-                + " · פורק Android 11 (" + ltr(GhostLock.FORK_PACKAGE) + "): "
-                + (forkInstalled ? "מותקן" : "לא מותקן")
-                + " · " + (forkBundled ? "APK הפורק מצורף ל-build" : "APK הפורק אינו מצורף")
-                + " (לא מאומת; התקנה רק בלחיצה ובאישור אנדרואיד, ללא הרצה אוטומטית)"
-                + " · BakaSU (" + ltr(KernelSuManager.PACKAGE) + "): "
-                + (managerInstalled ? "מותקן" : "לא מותקן")
-                + " · " + (managerBundled ? "APK BakaSU מצורף ל-build"
-                        : "APK BakaSU אינו מצורף"));
+
+        StringBuilder text = new StringBuilder();
+        text.append("מנוע GhostLock: בדיקת התאמה בקריאה בלבד · LSPrivilege (")
+                .append(ltr(GhostLock.APP_PACKAGE)).append("): ")
+                .append(upstream ? "מותקן" : "לא מותקן")
+                .append(" · פורק Android 11 (").append(ltr(GhostLock.FORK_PACKAGE)).append("): ")
+                .append(forkInstalled ? "מותקן" : "לא מותקן")
+                .append(" · ").append(forkBundled ? "APK הפורק מצורף ל-build" : "APK הפורק אינו מצורף")
+                .append(" (לא מאומת; התקנה רק בלחיצה ובאישור אנדרואיד, ללא הרצה אוטומטית)")
+                .append(" · BakaSU (").append(ltr(KernelSuManager.PACKAGE)).append("): ")
+                .append(managerInstalled ? "מותקן" : "לא מותקן")
+                .append(" · ").append(managerBundled ? "APK BakaSU מצורף ל-build"
+                        : "APK BakaSU אינו מצורף");
+
+        if (GhostLock.isExternalModuleStaged()) {
+            text.append(" · מודול kernelsu.ko חיצוני מוכן ב-storage");
+        }
+        ghostLockSource.setText(text.toString());
     }
 
     private void setGhostLockBusy(final boolean busy) {
@@ -932,6 +949,9 @@ public final class MainActivity extends Activity {
         }
         if (ghostLockKernelSuOpenButton != null) {
             ghostLockKernelSuOpenButton.setEnabled(!busy);
+        }
+        if (ghostLockExternalModuleButton != null) {
+            ghostLockExternalModuleButton.setEnabled(!busy);
         }
     }
 
@@ -1207,6 +1227,77 @@ public final class MainActivity extends Activity {
         }
     }
 
+    private void chooseExternalModule() {
+        if (ghostLockBusy) {
+            return;
+        }
+        new AlertDialog.Builder(this)
+                .setTitle("טעינת מודול kernelsu.ko חיצוני")
+                .setMessage("מכיוון ש-BakaSU אינו תומך ב-Android 11 באופן מובנה, עליך "
+                        + "לקמפל מודול kernelsu.ko שמתאים בדיוק לגרסת הקרנל "
+                        + "וה-KMI של המכשיר שלך. בחירת קובץ כאן תעתיק אותו ל-"
+                        + "/sdcard/kernelsu.ko כדי שפורק GhostLock או פקודות ה-ADB "
+                        + "יוכלו לגשת אליו בקלות.\n\n"
+                        + "אזהרה: טעינת מודול שלא תואם ב-100% לקרנל תגרום ל-kernel "
+                        + "panic ולריסטארט מיידי.")
+                .setPositiveButton("בחירת קובץ .ko", (dialog, which) -> {
+                    Intent intent = new Intent(Intent.ACTION_GET_CONTENT);
+                    intent.setType("*/*");
+                    try {
+                        startActivityForResult(intent, REQUEST_CHOOSE_KO);
+                    } catch (Exception exc) {
+                        Toast.makeText(this, "לא ניתן לפתוח את סייר הקבצים",
+                                Toast.LENGTH_SHORT).show();
+                    }
+                })
+                .setNegativeButton("ביטול", null)
+                .show();
+    }
+
+    private void handleKoResult(Uri uri) {
+        if (uri == null) {
+            return;
+        }
+        setGhostLockBusy(true);
+        ghostLockStatus.setText("מעתיק מודול חיצוני ל-storage...");
+        new Thread(() -> {
+            String error = null;
+            java.io.File target = new java.io.File(
+                    android.os.Environment.getExternalStorageDirectory(), "kernelsu.ko");
+            try (InputStream in = getContentResolver().openInputStream(uri);
+                 java.io.FileOutputStream out = new java.io.FileOutputStream(target)) {
+                if (in == null) throw new java.io.IOException("Input stream is null");
+                byte[] buffer = new byte[8192];
+                int read;
+                while ((read = in.read(buffer)) != -1) {
+                    out.write(buffer, 0, read);
+                }
+                out.flush();
+            } catch (Exception exc) {
+                error = "כשל בהעתקת המודול: " + exc.getMessage();
+            }
+            final String finalError = error;
+            runOnUiThread(() -> {
+                setGhostLockBusy(false);
+                if (finalError != null) {
+                    ghostLockStatus.setText(finalError);
+                } else {
+                    ghostLockStatus.setText("המודול הועתק בהצלחה אל /sdcard/kernelsu.ko");
+                }
+                refreshGhostLockSource();
+            });
+        }).start();
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        if (requestCode == REQUEST_CHOOSE_KO && resultCode == RESULT_OK && data != null) {
+            handleKoResult(data.getData());
+        } else {
+            super.onActivityResult(requestCode, resultCode, data);
+        }
+    }
+
     @Override
     protected void onResume() {
         super.onResume();
@@ -1257,7 +1348,7 @@ public final class MainActivity extends Activity {
         row1.setPadding(0, pad / 2, 0, 0);
         addDialogButton(row1, "תיעוד GhostLock", v -> openUrl(GhostLock.DOC_URL));
         addDialogButton(row1, "העתקת פקודות ADB",
-                v -> copyText("פקודות אבחון GhostLock ל-ADB", GhostLock.DIAGNOSTIC_COMMANDS));
+                v -> copyText("פקודות אבחון GhostLock ל-ADB", GhostLock.adbCommands()));
         content.addView(row1);
 
         LinearLayout row2 = new LinearLayout(this);

@@ -320,6 +320,15 @@ class GhostLockFeatureTests(unittest.TestCase):
             "פתיחת פורק Android 11",
             "התקנת BakaSU",
             "פתיחת BakaSU",
+            "בחירת מודול kernelsu.ko חיצוני",
+            "טעינת מודול kernelsu.ko חיצוני",
+            "Intent.ACTION_GET_CONTENT",
+            "REQUEST_CHOOSE_KO",
+            "handleKoResult",
+            "onActivityResult",
+            "Environment.getExternalStorageDirectory()",
+            "kernelsu.ko",
+            "המודול הועתק בהצלחה",
             "מדריך הרצה",
             "העתקת פקודות ADB",
             "חיפוש פורט ב-Finder",
@@ -336,7 +345,8 @@ class GhostLockFeatureTests(unittest.TestCase):
         self.assertIn('<package android:name="org.lsposed.lsprivilege" />', self.manifest)
         self.assertIn('<package android:name="com.ghostlock.app" />', self.manifest)
         self.assertIn('<package android:name="com.resukisu.resukisu" />', self.manifest)
-        self.assertIn("android.permission.REQUEST_INSTALL_PACKAGES", self.manifest)
+        self.assertIn('android.permission.REQUEST_INSTALL_PACKAGES', self.manifest)
+        self.assertIn('android.permission.READ_EXTERNAL_STORAGE', self.manifest)
         self.assertIn('android:name=".ApkInstallReceiver"', self.manifest)
         self.assertIn('static final String APP_PACKAGE = "org.lsposed.lsprivilege";', self.ghost)
         self.assertIn('static final String FORK_PACKAGE = "com.ghostlock.app";', self.ghost)
@@ -546,6 +556,9 @@ class GhostLockFeatureTests(unittest.TestCase):
             "startKernelSuManagerInstall();",
             "KernelSuManager.MIN_SDK",
             "Build.VERSION.SDK_INT < KernelSuManager.MIN_SDK",
+            "isExternalModuleStaged()",
+            "chooseExternalModule()",
+            "handleKoResult(data.getData())",
         ):
             with self.subTest(activity=token):
                 self.assertIn(token, self.activity)
