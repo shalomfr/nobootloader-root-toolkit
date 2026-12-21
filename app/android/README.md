@@ -87,6 +87,14 @@ it:
    "Copy am start (shell)" copies the same `am start` line for `adb shell` or
    Shizuku `rish`. The "Adb shell" activity is opened from EngineerMode's own
    UI; its class name differs between builds, so the app does not hard-code it.
+   If the device locks EngineerMode, the upstream enabler script sets
+   `persist.sys.snd.level.pwd` and `persist.sys.emode.enable` (with adb/Shizuku)
+   and then uses three dialer codes, all available as "Dial ..." buttons:
+   `*#*#983#*#*` opens EMode Keypad, `*983*673636#` enables EMode there, and
+   `*#*#83781#*#*` opens EngineerMode. Apps may prefill the dialer but cannot
+   dial secret codes themselves. "Copy emode.enable prop" and "Copy
+   snd.level.pwd prop" copy `setprop persist.sys.emode.enable 1` and
+   `setprop persist.sys.snd.level.pwd 1` for adb/Shizuku.
 3. In EngineerMode's "Adb shell" activity, run the reverse-shell listener.
    "Copy listener cmd" copies `nc -s 127.0.0.1 -p 1234 -L sh -l`; "Copy toybox
    listener" copies the `toybox nc` variant, and "Copy setprop cmd" copies

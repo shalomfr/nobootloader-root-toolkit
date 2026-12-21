@@ -191,6 +191,19 @@ class AndroidRootFeatureTests(unittest.TestCase):
         self.assertIn("ADB_AM_START_COMMAND", activity)
         self.assertIn("AM_START_COMMAND", activity)
 
+    def test_unisoc_dialer_codes_and_enabler_props_are_exposed(self):
+        runner = (JAVA_DIR / "UnisocSuRunner.java").read_text(encoding="utf-8")
+        for token in ("*#*#83781#*#*", "*#*#983#*#*", "*983*673636#",
+                      "setprop persist.sys.snd.level.pwd 1",
+                      "setprop persist.sys.emode.enable 1"):
+            self.assertIn(token, runner)
+        activity = (JAVA_DIR / "MainActivity.java").read_text(encoding="utf-8")
+        self.assertIn("EMODE_KEYPAD_CODE", activity)
+        self.assertIn("EMODE_ENABLE_CODE", activity)
+        self.assertIn("EMODE_UNLOCK_PROP", activity)
+        self.assertIn("EMODE_ENABLE_PROP", activity)
+        self.assertIn('Uri.fromParts("tel", code, null)', activity)
+
     def test_unisoc_docs_match_pinned_provenance(self):
         doc = (DOCS_DIR / "unisoc-su.md").read_text(encoding="utf-8")
         self.assertIn("f0085dd58feec1cbf05a7be7ce924afbee757fe6bbe00967bacd2499377323d7", doc)

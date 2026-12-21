@@ -42,7 +42,13 @@ final class UnisocSuRunner {
     static final String LISTENER_COMMAND = "nc -s 127.0.0.1 -p 1234 -L sh -l";
     static final String TOYBOX_LISTENER_COMMAND = "toybox nc -s 127.0.0.1 -p 1234 -L sh -l";
     static final String SETPROP_COMMAND = "setprop persist.sys.cmdservice.enable enable";
+    /** Dialer codes from the upstream enabler script (shells/UnisocEngSyshell_Enabler_Script.sh). */
     static final String ENGINEERMODE_CODE = "*#*#83781#*#*";
+    static final String EMODE_KEYPAD_CODE = "*#*#983#*#*";
+    static final String EMODE_ENABLE_CODE = "*983*673636#";
+    /** Run with adb/Shizuku before the EMode Keypad codes on locked builds. */
+    static final String EMODE_UNLOCK_PROP = "setprop persist.sys.snd.level.pwd 1";
+    static final String EMODE_ENABLE_PROP = "setprop persist.sys.emode.enable 1";
 
     /** Main activity declared with MAIN/DEFAULT by EngineerMode; also launchable with am start. */
     static final String AM_START_COMMAND =

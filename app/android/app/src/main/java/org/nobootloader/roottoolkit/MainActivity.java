@@ -319,13 +319,15 @@ public final class MainActivity extends Activity {
 
         TextView hint = new TextView(this);
         hint.setText("Unisoc/Spreadtrum devices up to Android 13. The EngineerMode steps stay "
-                + "manual: run the upstream enabler with adb/Shizuku on newer models if needed, "
-                + "open EngineerMode (the button tries its main activity; with ADB you can also "
-                + "copy and run the am start command), start the reverse shell from its Adb shell "
-                + "activity, then use the buttons here. The app connects to 127.0.0.1:1234 as the "
-                + "system user, runs the pinned upstream unisoc-su.sh (SHA-256 verified) and "
-                + "forwards commands to the cmd_services root client. Root is temporary, SELinux "
-                + "stays enforcing, and no binary or script is bundled in the APK.");
+                + "manual: on newer/locked builds run the upstream enabler (or its two copied "
+                + "setprops) with adb/Shizuku, then use its dialer codes: *#*#983#*#* for EMode "
+                + "Keypad, *983*673636# to enable EMode, and *#*#83781#*#* for EngineerMode. "
+                + "You can also open EngineerMode from the button or the copied am start "
+                + "command, start the reverse shell from its Adb shell activity, then use the "
+                + "buttons here. The app connects to 127.0.0.1:1234 as the system user, runs "
+                + "the pinned upstream unisoc-su.sh (SHA-256 verified) and forwards commands "
+                + "to the cmd_services root client. Root is temporary, SELinux stays "
+                + "enforcing, and no binary or script is bundled in the APK.");
         hint.setTextSize(13);
         layout.addView(hint);
 
@@ -363,6 +365,20 @@ public final class MainActivity extends Activity {
         addDialogButton(row4, "Copy toybox listener", v -> copyText("EngineerMode toybox listener",
                 UnisocSuRunner.TOYBOX_LISTENER_COMMAND));
         layout.addView(row4);
+
+        LinearLayout row4b = new LinearLayout(this);
+        row4b.setOrientation(LinearLayout.HORIZONTAL);
+        addDialogButton(row4b, "Dial EMode Keypad code", v -> dialCode(UnisocSuRunner.EMODE_KEYPAD_CODE));
+        addDialogButton(row4b, "Dial EMode enable code", v -> dialCode(UnisocSuRunner.EMODE_ENABLE_CODE));
+        layout.addView(row4b);
+
+        LinearLayout row4c = new LinearLayout(this);
+        row4c.setOrientation(LinearLayout.HORIZONTAL);
+        addDialogButton(row4c, "Copy emode.enable prop", v -> copyText("ADB/Shizuku setprop (emode.enable)",
+                UnisocSuRunner.EMODE_ENABLE_PROP));
+        addDialogButton(row4c, "Copy snd.level.pwd prop", v -> copyText("ADB/Shizuku setprop (snd.level.pwd)",
+                UnisocSuRunner.EMODE_UNLOCK_PROP));
+        layout.addView(row4c);
 
         unisocCommand = new EditText(this);
         unisocCommand.setSingleLine(true);
