@@ -26,6 +26,11 @@ REQUIRED_FIELDS = (
     "repo",
 )
 
+ANDROID_APP = APP_DIR / "android" / "app"
+BUILD_GRADLE = ANDROID_APP / "build.gradle.kts"
+MANIFEST = ANDROID_APP / "src" / "main" / "AndroidManifest.xml"
+JAVA_DIR = ANDROID_APP / "src" / "main" / "java" / "org" / "nobootloader" / "roottoolkit"
+
 
 class AndroidCatalogTests(unittest.TestCase):
     @classmethod
@@ -90,6 +95,25 @@ class AndroidCatalogTests(unittest.TestCase):
         self.assertEqual(sum(counts.values()), 14)
         self.assertEqual(counts["no"], 2)
         self.assertEqual(counts["yes"] + counts["partial"], 12)
+
+
+class AndroidCompatibilityTests(unittest.TestCase):
+    def test_min_sdk_is_17(self):
+        gradle = BUILD_GRADLE.read_text(encoding="utf-8")
+        self.assertIn("minSdk = 17", gradle)
+        self.assertIn("targetSdk = 35", gradle)
+
+    def test_theme_exists_on_api_17(self):
+        manifest = MANIFEST.read_text(encoding="utf-8")
+        self.assertIn("Theme.DeviceDefault.Light.NoActionBar", manifest)
+        self.assertNotIn("Theme.Material", manifest)
+
+    def test_sources_avoid_java_helpers_added_in_api_19(self):
+        for java in JAVA_DIR.glob("*.java"):
+            source = java.read_text(encoding="utf-8")
+            with self.subTest(file=java.name):
+                self.assertNotIn("StandardCharsets", source)
+                self.assertNotIn("Integer.compare", source)
 
 
 if __name__ == "__main__":

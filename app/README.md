@@ -16,7 +16,9 @@ boot, bootloader lock state) using read-only commands only.
 The Android companion also ships a descriptive catalog of the 14 documented
 tools, sorted by whether they run fully on-device, partially (port/app exists
 while the official chain needs ADB), or only with a PC. It bundles no exploit
-code and links to upstream repositories and this repo's docs.
+code and links to upstream repositories and this repo's docs. The module runs
+from Android 4.2 (API 17) and falls back to explicit `unknown` values for build
+fields that older releases do not expose.
 
 ## Initial goals
 

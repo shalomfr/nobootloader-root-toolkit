@@ -42,8 +42,8 @@ must be checked) rather than being filled with guesses.
 ## Build
 
 The module includes a minimal Gradle scaffold (AGP 8.7.3, compileSdk 35,
-minSdk 24, Java 17). It needs **JDK 17** and a Gradle installation — no wrapper
-is committed:
+minSdk 17, targetSdk 35, Java 17). It needs **JDK 17** and a Gradle
+installation — no wrapper is committed:
 
 ```bash
 cd app/android
@@ -52,6 +52,24 @@ gradle assembleDebug      # or open the folder in Android Studio
 
 If your Android Studio ships a newer AGP, update the version in
 `build.gradle.kts`; the module has no third-party dependencies.
+
+## Older Android releases (API 17+)
+
+The module runs from **Android 4.2 (API 17)**. Framework fields that appeared
+later are guarded and fall back to an explicit `unknown` instead of crashing:
+
+- `Build.VERSION.SECURITY_PATCH` (API 23) — older releases report `unknown`.
+- `Build.SUPPORTED_ABIS` (API 21) — older releases use the legacy
+  `Build.CPU_ABI`.
+- `Build.SOC_MANUFACTURER` / `Build.SOC_MODEL` (API 31) — omitted below
+  Android 12.
+- The manifest uses `Theme.DeviceDefault.Light.NoActionBar` (API 14), because
+  `Theme.Material.*` requires API 21; the catalog uses `"UTF-8"` instead of
+  `StandardCharsets` (API 19), and sorting avoids `Integer.compare` (API 19).
+
+Java 8 language features (lambdas, try-with-resources) are desugared by the
+build, so they do not raise the floor. No AndroidX or third-party libraries are
+used, which is what allows the low `minSdk`.
 
 ## Report
 

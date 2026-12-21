@@ -7,7 +7,6 @@ import org.json.JSONObject;
 
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -28,8 +27,9 @@ public final class ToolCatalog {
             while ((read = input.read(chunk)) != -1) {
                 buffer.write(chunk, 0, read);
             }
+            // Literal "UTF-8" keeps this valid on API 17/18.
             JSONObject root = new JSONObject(
-                    new String(buffer.toByteArray(), StandardCharsets.UTF_8));
+                    new String(buffer.toByteArray(), "UTF-8"));
             JSONArray array = root.optJSONArray("tools");
             if (array == null) {
                 return Collections.emptyList();

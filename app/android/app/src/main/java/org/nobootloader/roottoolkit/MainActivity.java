@@ -53,8 +53,12 @@ public final class MainActivity extends Activity {
         Collections.sort(tools, new Comparator<Tool>() {
             @Override
             public int compare(Tool left, Tool right) {
-                int byRank = Integer.compare(left.rank(), right.rank());
-                return byRank != 0 ? byRank : left.name.compareToIgnoreCase(right.name);
+                int leftRank = left.rank();
+                int rightRank = right.rank();
+                if (leftRank != rightRank) {
+                    return leftRank < rightRank ? -1 : 1;
+                }
+                return left.name.compareToIgnoreCase(right.name);
             }
         });
 
@@ -244,13 +248,13 @@ public final class MainActivity extends Activity {
         text.append("Product: ").append(Build.PRODUCT).append('\n');
         text.append("Android: ").append(Build.VERSION.RELEASE).append('\n');
         text.append("SDK: ").append(Build.VERSION.SDK_INT).append('\n');
-        text.append("Security patch: ").append(Build.VERSION.SECURITY_PATCH).append('\n');
+        text.append("Security patch: ").append(securityPatch()).append('\n');
         String soc = socLabel();
         if (!soc.isEmpty()) {
             text.append("SoC: ").append(soc).append('\n');
         }
         text.append("Kernel: ").append(kernelVersion()).append('\n');
-        text.append("ABI: ").append(Build.SUPPORTED_ABIS[0]).append('\n');
+        text.append("ABI: ").append(primaryAbi()).append('\n');
         text.append("Build ID: ").append(Build.ID).append("\n\n");
         text.append("This companion reports public build information only. ")
                 .append("It does not attempt to obtain root or access protected partitions.");
@@ -260,6 +264,28 @@ public final class MainActivity extends Activity {
     private static String kernelVersion() {
         String version = System.getProperty("os.version");
         return version == null || version.isEmpty() ? "unknown" : version;
+    }
+
+    /** Build.VERSION.SECURITY_PATCH exists only from API 23. */
+    private static String securityPatch() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) {
+            return "unknown";
+        }
+        String patch = Build.VERSION.SECURITY_PATCH;
+        return patch == null || patch.isEmpty() ? "unknown" : patch;
+    }
+
+    /** Build.SUPPORTED_ABIS exists only from API 21; use the legacy field before that. */
+    @SuppressWarnings("deprecation")
+    private static String primaryAbi() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+            String[] abis = Build.SUPPORTED_ABIS;
+            if (abis != null && abis.length > 0 && abis[0] != null && !abis[0].isEmpty()) {
+                return abis[0];
+            }
+        }
+        String abi = Build.CPU_ABI;
+        return abi == null || abi.isEmpty() ? "unknown" : abi;
     }
 
     private static String socLabel() {
@@ -319,10 +345,10 @@ public final class MainActivity extends Activity {
             device.put("device", Build.DEVICE);
             device.put("product", Build.PRODUCT);
             device.put("chipset", chipsetKey());
-            device.put("abi", Build.SUPPORTED_ABIS[0]);
+            device.put("abi", primaryAbi());
             android.put("release", Build.VERSION.RELEASE);
             android.put("sdk", Build.VERSION.SDK_INT);
-            android.put("security_patch", Build.VERSION.SECURITY_PATCH);
+            android.put("security_patch", securityPatch());
             android.put("build_id", Build.ID);
             android.put("fingerprint", Build.FINGERPRINT);
             kernel.put("raw", kernelVersion());
@@ -352,7 +378,7 @@ public final class MainActivity extends Activity {
         addParam(builder, "android", dot > 0 ? release.substring(0, dot) : release);
         addParam(builder, "kernel", kernelVersion());
         addParam(builder, "chipset", chipsetKey());
-        addParam(builder, "spl", Build.VERSION.SECURITY_PATCH);
+        addParam(builder, "spl", securityPatch());
         return builder.build().toString();
     }
 
