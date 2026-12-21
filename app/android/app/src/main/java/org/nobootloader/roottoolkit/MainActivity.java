@@ -6,6 +6,7 @@ import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.Intent;
+import android.graphics.Typeface;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -28,13 +29,14 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Device companion and MTK-SU front-end.
+ * Device companion and MTK-SU / Unisoc-SU front-end.
  *
  * Shows public build information, exports it as JSON, hands it to the
  * repository's Finder, and lists the documented tools. The diagnostics stay
- * read-only and never request root; the separate MTK-SU section can raise the
- * current shell to uid 0 on compatible MediaTek devices, and only when the user
- * presses its button.
+ * read-only and never request root. The MTK-SU section can raise the current
+ * shell to uid 0 on compatible MediaTek devices, and the Unisoc-SU section
+ * drives the EngineerMode reverse shell and the cmd_services root client on
+ * compatible Unisoc devices — both only when the user presses a button.
  */
 public final class MainActivity extends Activity {
 
@@ -50,6 +52,11 @@ public final class MainActivity extends Activity {
     private TextView rootStatus;
     private TextView rootOutput;
     private EditText rootCommand;
+    private UnisocShell unisocShell;
+    private TextView unisocStatus;
+    private TextView unisocOutput;
+    private EditText unisocCommand;
+    private Button unisocRootButton;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -85,6 +92,7 @@ public final class MainActivity extends Activity {
         layout.addView(info);
 
         addRootSection(layout, pad);
+        addUnisocSection(layout, pad);
 
         TextView catalogTitle = new TextView(this);
         catalogTitle.setText("On-device tool catalog");
@@ -98,8 +106,9 @@ public final class MainActivity extends Activity {
 
         TextView catalogHint = new TextView(this);
         catalogHint.setText("The catalog is descriptive and ships no exploit code or binaries. "
-                + "The MTK-SU section above downloads the upstream binary only when you ask "
-                + "for it. Confirm any other tool with the Finder before running it.");
+                + "The MTK-SU and Unisoc-SU sections above fetch their pinned upstream "
+                + "components only when you ask. Confirm any other tool with the Finder "
+                + "before running it.");
         catalogHint.setTextSize(13);
         catalogHint.setPadding(0, 0, 0, pad / 2);
         layout.addView(catalogHint);
@@ -299,6 +308,256 @@ public final class MainActivity extends Activity {
         }).start();
     }
 
+    private void addUnisocSection(LinearLayout layout, int pad) {
+        TextView title = new TextView(this);
+        title.setText("Root access (Unisoc-SU)");
+        title.setTextSize(20);
+        title.setPadding(0, pad, 0, pad / 2);
+        layout.addView(title);
+
+        TextView hint = new TextView(this);
+        hint.setText("Unisoc/Spreadtrum devices up to Android 13. The EngineerMode steps stay "
+                + "manual: run the upstream enabler with adb/Shizuku on newer models if needed, "
+                + "open EngineerMode, start the reverse shell from its Adb shell activity, then "
+                + "use the buttons here. The app connects to 127.0.0.1:1234 as the system user, "
+                + "runs the pinned upstream unisoc-su.sh (SHA-256 verified) and forwards "
+                + "commands to the cmd_services root client. Root is temporary, SELinux stays "
+                + "enforcing, and no binary or script is bundled in the APK.");
+        hint.setTextSize(13);
+        layout.addView(hint);
+
+        unisocStatus = new TextView(this);
+        unisocStatus.setTextSize(14);
+        unisocStatus.setText("Press \"Check compatibility\" to inspect this device.");
+        unisocStatus.setPadding(0, pad / 2, 0, pad / 2);
+        layout.addView(unisocStatus);
+
+        LinearLayout row1 = new LinearLayout(this);
+        row1.setOrientation(LinearLayout.HORIZONTAL);
+        addDialogButton(row1, "Check compatibility", v -> checkUnisoc());
+        addDialogButton(row1, "Open EngineerMode", v -> openEngineerMode());
+        layout.addView(row1);
+
+        LinearLayout row2 = new LinearLayout(this);
+        row2.setOrientation(LinearLayout.HORIZONTAL);
+        addDialogButton(row2, "Dial EngineerMode code", v -> dialCode(UnisocSuRunner.ENGINEERMODE_CODE));
+        addDialogButton(row2, "Copy listener cmd", v -> copyText("EngineerMode listener command",
+                UnisocSuRunner.LISTENER_COMMAND));
+        layout.addView(row2);
+
+        LinearLayout row3 = new LinearLayout(this);
+        row3.setOrientation(LinearLayout.HORIZONTAL);
+        addDialogButton(row3, "Copy setprop cmd", v -> copyText("cmd_services setprop",
+                UnisocSuRunner.SETPROP_COMMAND));
+        addDialogButton(row3, "Copy toybox listener", v -> copyText("EngineerMode toybox listener",
+                UnisocSuRunner.TOYBOX_LISTENER_COMMAND));
+        layout.addView(row3);
+
+        unisocCommand = new EditText(this);
+        unisocCommand.setSingleLine(true);
+        unisocCommand.setText("id");
+        unisocCommand.setHint("Command for the system shell or the cmd_skt root client");
+        layout.addView(unisocCommand);
+
+        LinearLayout row4 = new LinearLayout(this);
+        row4.setOrientation(LinearLayout.HORIZONTAL);
+        addDialogButton(row4, "Run command", v -> runUnisocCommand());
+        addDialogButton(row4, "Connect shell", v -> connectUnisoc());
+        layout.addView(row4);
+
+        LinearLayout row5 = new LinearLayout(this);
+        row5.setOrientation(LinearLayout.HORIZONTAL);
+        unisocRootButton = new Button(this);
+        unisocRootButton.setAllCaps(false);
+        unisocRootButton.setText("Enter root shell (unisoc-su.sh)");
+        unisocRootButton.setOnClickListener(v -> toggleUnisocRoot());
+        row5.addView(unisocRootButton, new LinearLayout.LayoutParams(
+                0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        addDialogButton(row5, "Disconnect", v -> disconnectUnisoc());
+        layout.addView(row5);
+
+        unisocOutput = new TextView(this);
+        unisocOutput.setTextSize(12);
+        unisocOutput.setTypeface(Typeface.MONOSPACE);
+        unisocOutput.setTextIsSelectable(true);
+        layout.addView(unisocOutput);
+    }
+
+    private UnisocShell ensureUnisocShell() {
+        if (unisocShell == null) {
+            unisocShell = new UnisocShell();
+        }
+        return unisocShell;
+    }
+
+    private void updateUnisocRootButton() {
+        if (unisocRootButton == null) {
+            return;
+        }
+        boolean root = unisocShell != null && unisocShell.isRootMode();
+        unisocRootButton.setText(root
+                ? "Exit root shell" : "Enter root shell (unisoc-su.sh)");
+    }
+
+    private void showUnisocOutput(final String text) {
+        runOnUiThread(() -> {
+            if (unisocOutput != null) {
+                unisocOutput.setText(text);
+            }
+        });
+    }
+
+    private void checkUnisoc() {
+        final UnisocShell shell = ensureUnisocShell();
+        unisocStatus.setText("Checking this device...");
+        new Thread(() -> {
+            final StringBuilder text = new StringBuilder(UnisocSuRunner.compatibility(this));
+            if (!shell.isConnected()) {
+                UnisocShell.Result probe = shell.connect(UnisocShell.DEFAULT_PORT, 6000);
+                text.append("\nReverse shell 127.0.0.1:").append(UnisocShell.DEFAULT_PORT)
+                        .append(": ");
+                text.append(probe.ok ? "connected\n" : "not reachable\n");
+                text.append(probe.output.trim());
+            } else if (shell.isRootMode()) {
+                text.append("\nReverse shell: connected, cmd_skt root client active.");
+            } else {
+                UnisocShell.Result probe = shell.command(
+                        "id -Z; whoami; getprop init.svc.cmd_services", 8000);
+                text.append("\nReverse shell: connected\n").append(probe.output.trim());
+            }
+            final String result = text.toString();
+            runOnUiThread(() -> {
+                if (unisocStatus != null) {
+                    unisocStatus.setText(result);
+                }
+                updateUnisocRootButton();
+            });
+        }).start();
+    }
+
+    private void connectUnisoc() {
+        final UnisocShell shell = ensureUnisocShell();
+        showUnisocOutput("Connecting to 127.0.0.1:" + UnisocShell.DEFAULT_PORT + "...");
+        new Thread(() -> {
+            UnisocShell.Result result = shell.connect(UnisocShell.DEFAULT_PORT, 6000);
+            String text = (result.ok ? "[system shell] " : "[not connected] ")
+                    + "\n" + result.output.trim();
+            showUnisocOutput(text);
+            runOnUiThread(this::updateUnisocRootButton);
+        }).start();
+    }
+
+    private void runUnisocCommand() {
+        final UnisocShell shell = ensureUnisocShell();
+        final String command = unisocCommand.getText().toString().trim();
+        if (command.isEmpty()) {
+            Toast.makeText(this, "Enter a command first", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        showUnisocOutput("Running...");
+        new Thread(() -> {
+            if (!shell.isConnected()) {
+                UnisocShell.Result connected = shell.connect(UnisocShell.DEFAULT_PORT, 6000);
+                if (!connected.ok) {
+                    showUnisocOutput("[not connected] " + connected.output.trim());
+                    return;
+                }
+            }
+            boolean root = shell.isRootMode();
+            UnisocShell.Result result = root
+                    ? shell.rootCommand(command, 15000)
+                    : shell.command(command, 15000);
+            String text = (root ? "[cmd_skt root] " : "[system shell] ")
+                    + (result.ok ? "" : "(failed) ") + "\n" + result.output.trim();
+            showUnisocOutput(text);
+            runOnUiThread(this::updateUnisocRootButton);
+        }).start();
+    }
+
+    private void toggleUnisocRoot() {
+        final UnisocShell shell = ensureUnisocShell();
+        showUnisocOutput(shell.isRootMode() ? "Leaving root shell..." : "Preparing unisoc-su.sh...");
+        new Thread(() -> {
+            if (shell.isRootMode()) {
+                UnisocShell.Result result = shell.exitRoot(10000);
+                showUnisocOutput((result.ok ? "" : "(failed) ") + result.output.trim());
+                runOnUiThread(this::updateUnisocRootButton);
+                return;
+            }
+            if (!shell.isConnected()) {
+                UnisocShell.Result connected = shell.connect(UnisocShell.DEFAULT_PORT, 6000);
+                if (!connected.ok) {
+                    showUnisocOutput("[not connected] " + connected.output.trim());
+                    return;
+                }
+            }
+            UnisocSuRunner.Script script = UnisocSuRunner.loadScript();
+            if (script.error != null) {
+                showUnisocOutput("[unavailable] " + script.error);
+                return;
+            }
+            UnisocShell.Result result = shell.enterRoot(script.text, 20000);
+            String text = (result.ok ? "[cmd_skt root] unisoc-su.sh started\n" : "[failed] ")
+                    + result.output.trim();
+            showUnisocOutput(text);
+            runOnUiThread(this::updateUnisocRootButton);
+        }).start();
+    }
+
+    private void disconnectUnisoc() {
+        final UnisocShell shell = unisocShell;
+        if (shell == null) {
+            return;
+        }
+        new Thread(() -> {
+            shell.close();
+            showUnisocOutput("Disconnected from 127.0.0.1:" + UnisocShell.DEFAULT_PORT + ".");
+            runOnUiThread(this::updateUnisocRootButton);
+        }).start();
+    }
+
+    private void openEngineerMode() {
+        Intent launch = getPackageManager()
+                .getLaunchIntentForPackage(UnisocSuRunner.ENGINEERMODE_PACKAGE);
+        if (launch == null) {
+            Toast.makeText(this, "EngineerMode has no launcher activity; use the dialer code",
+                    Toast.LENGTH_LONG).show();
+            return;
+        }
+        try {
+            startActivity(launch);
+        } catch (RuntimeException exc) {
+            Toast.makeText(this, "Cannot open EngineerMode: " + exc.getMessage(),
+                    Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private void dialCode(String code) {
+        try {
+            startActivity(new Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", code, null)));
+        } catch (RuntimeException exc) {
+            Toast.makeText(this, "No dialer available", Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private void copyText(String label, String text) {
+        ClipboardManager clipboard =
+                (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+        if (clipboard == null) {
+            return;
+        }
+        clipboard.setPrimaryClip(ClipData.newPlainText(label, text));
+        Toast.makeText(this, "Copied: " + text, Toast.LENGTH_SHORT).show();
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (unisocShell != null) {
+            unisocShell.close();
+        }
+        super.onDestroy();
+    }
+
     private void openUrl(String url) {
         if (url == null || url.trim().isEmpty()) {
             return;
@@ -342,7 +601,9 @@ public final class MainActivity extends Activity {
         text.append("Build ID: ").append(Build.ID).append("\n\n");
         text.append("These diagnostics are read-only and never request root. ")
                 .append("The MTK-SU section below can request temporary root on ")
-                .append("compatible MediaTek devices, and only when you press it.");
+                .append("compatible MediaTek devices, and the Unisoc-SU section drives ")
+                .append("EngineerMode's reverse shell and the cmd_services root client on ")
+                .append("compatible Unisoc devices — both only when you press their buttons.");
         return text.toString();
     }
 

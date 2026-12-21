@@ -141,7 +141,48 @@ class AndroidRootFeatureTests(unittest.TestCase):
             for item in path.rglob("*"):
                 if item.is_file():
                     with self.subTest(file=str(item.relative_to(main))):
-                        self.assertNotIn(item.suffix.lower(), {".apk", ".so", ".elf", ".bin"})
+                        self.assertNotIn(item.suffix.lower(),
+                                         {".apk", ".so", ".elf", ".bin", ".sh"})
+
+    def test_uncommitted_unisoc_script_is_not_in_the_tree(self):
+        main = ANDROID_APP / "src" / "main"
+        scripts = [item for item in main.rglob("*.sh") if item.is_file()]
+        self.assertEqual(scripts, [])
+        source = (JAVA_DIR / "UnisocSuRunner.java").read_text(encoding="utf-8")
+        self.assertNotIn("Welcome to the Unisoc-SU Shell", source)
+        self.assertNotIn("Unisoc-SU Shell provided by", source)
+        self.assertNotIn("export PATH=", source)
+
+    def test_unisoc_section_is_wired_into_the_activity(self):
+        source = (JAVA_DIR / "MainActivity.java").read_text(encoding="utf-8")
+        self.assertIn("addUnisocSection", source)
+        self.assertIn("UnisocShell", source)
+        self.assertIn("UnisocSuRunner.loadScript", source)
+
+    def test_unisoc_script_is_pinned_to_a_commit_and_sha256(self):
+        source = (JAVA_DIR / "UnisocSuRunner.java").read_text(encoding="utf-8")
+        self.assertIn("d862639979134b76a93248afe98f301a4b61e1d4", source)
+        self.assertIn("Skorpion96/unisoc-su", source)
+        self.assertIn(
+            "f0085dd58feec1cbf05a7be7ce924afbee757fe6bbe00967bacd2499377323d7", source)
+
+    def test_unisoc_manifest_queries_engineermode_and_systools(self):
+        manifest = MANIFEST.read_text(encoding="utf-8")
+        self.assertIn('android:name="com.sprd.engineermode"', manifest)
+        self.assertIn('android:name="com.sammy.systools"', manifest)
+
+    def test_unisoc_shell_checks_the_engineermode_domain(self):
+        source = (JAVA_DIR / "UnisocShell.java").read_text(encoding="utf-8")
+        self.assertIn("u:r:sprd_engineermode_app", source)
+        self.assertIn("127.0.0.1", source)
+        self.assertIn("Enter command (type 'exit' to quit):", source)
+        self.assertIn("MAX_ROOT_COMMAND_BYTES", source)
+
+    def test_unisoc_docs_match_pinned_provenance(self):
+        doc = (DOCS_DIR / "unisoc-su.md").read_text(encoding="utf-8")
+        self.assertIn("f0085dd58feec1cbf05a7be7ce924afbee757fe6bbe00967bacd2499377323d7", doc)
+        self.assertIn("d862639979134b76a93248afe98f301a4b61e1d4", doc)
+        self.assertIn("com.sammy.systools", doc)
 
     def test_offline_bundling_is_opt_in_and_checksummed(self):
         gradle = BUILD_GRADLE.read_text(encoding="utf-8")

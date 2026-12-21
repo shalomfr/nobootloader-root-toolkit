@@ -7,21 +7,27 @@ tool database through the Finder.
 
 ## Project status
 
-**v0.3 — read-only diagnostics + device intelligence.** No rooting or exploit
-execution is implemented, and the app does not write to any device. Beyond the
-v0.2 metadata report, the desktop app now discovers boot-related partitions
-from `/dev/block/by-name` and summarizes the security posture (SELinux, verified
-boot, bootloader lock state) using read-only commands only.
+**Desktop v0.3 — read-only diagnostics + device intelligence.** The desktop app
+does not root devices, execute exploits, or write to them. Beyond the v0.2
+metadata report, it discovers boot-related partitions from `/dev/block/by-name`
+and summarizes the security posture (SELinux, verified boot, bootloader lock
+state) using read-only commands only.
 
-The Android companion also ships a descriptive catalog of the 14 documented
-tools, sorted by whether they run fully on-device, partially (port/app exists
-while the official chain needs ADB), or only with a PC. The catalog itself
-bundles no exploit code and links to upstream repositories and this repo's docs.
-On top of it, the app can run **mtk-su** on compatible MediaTek devices to get
-temporary root and execute commands in that shell; the binary is fetched at
-runtime, or staged into the APK by an opt-in `-PbundleMtkSu=true` build for
-offline devices. The module runs from Android 4.2 (API 17) and falls back to
-explicit `unknown` values for build fields that older releases do not expose.
+The Android companion (v0.5.0) also ships a descriptive catalog of the 14
+documented tools, sorted by whether they run fully on-device, partially
+(port/app exists while the official chain needs ADB), or only with a PC. The
+catalog itself bundles no exploit code and links to upstream repositories and
+this repo's docs. On top of it, the app can run **mtk-su** on compatible
+MediaTek devices to get temporary root and execute commands in that shell; the
+binary is fetched at runtime, or staged into the APK by an opt-in
+`-PbundleMtkSu=true` build for offline devices. It can also drive **unisoc-su**
+on compatible Unisoc devices (Android 13 or older): it checks compatibility,
+opens EngineerMode or its dialer code, connects to the EngineerMode reverse
+shell on `127.0.0.1:1234`, runs the pinned upstream `unisoc-su.sh` (verified by
+SHA-256) and forwards commands to the `cli-pie` cmd_services root client. The
+EngineerMode preparation steps stay manual. The module runs from Android 4.2
+(API 17) and falls back to explicit `unknown` values for build fields that
+older releases do not expose.
 
 ## Initial goals
 
@@ -52,9 +58,11 @@ explicit `unknown` values for build fields that older releases do not expose.
   without evidence.
 - Do not guess: unknown properties stay empty and are reported as unknown.
 - The on-device catalog is metadata only and never launches a tool by an
-  unverified package name. The only binary the app can run is `mtk-su`, pinned by
-  SHA-256 and either fetched on demand or staged by the opt-in offline build;
-  it is never committed to the repository.
+  unverified package name. On Android the app runs only components it fetches
+  from pinned upstream sources and checks by SHA-256: the `mtk-su` binary
+  (fetched on demand or staged by the opt-in offline build) and the
+  `unisoc-su.sh` script (fetched on demand). Neither is committed to the
+  repository, and nothing runs without the user pressing a button.
 
 ## Actual layout
 
@@ -64,7 +72,7 @@ app/
   desktop/                 # Python 3.11+ / PySide6 control center
     main.py                # ADB inspection, partitions, security, JSON report, Finder, CLI
     requirements.txt
-    tests/                 # 43 pure unit tests (no ADB, no PySide6)
+    tests/                 # 57 pure unit tests (no ADB, no PySide6)
   android/                 # Java companion: build info + on-device tool catalog
     settings.gradle.kts
     build.gradle.kts
@@ -72,9 +80,17 @@ app/
       build.gradle.kts
       src/main/AndroidManifest.xml
       src/main/assets/tools.json   # 14 documented tools, metadata only
-      src/main/java/org/nobootloader/roottoolkit/MainActivity.java
-      src/main/java/org/nobootloader/roottoolkit/Tool.java
-      src/main/java/org/nobootloader/roottoolkit/ToolCatalog.java
+      src/main/java/org/nobootloader/roottoolkit/
+        MainActivity.java          # diagnostics, catalog, MTK-SU and Unisoc-SU sections
+        Device.java                # ABI fallback + MediaTek/Unisoc detection
+        Shell.java                 # process runner with a timeout
+        RootDetector.java          # existing root manager detection
+        MtkSuProvider.java         # pinned mtk-su archive download / offline asset
+        MtkSuRunner.java           # mtk-su compatibility and -c runner
+        UnisocSuRunner.java        # unisoc-su compatibility + pinned script
+        UnisocShell.java           # EngineerMode reverse shell + cli-pie client
+        Tool.java
+        ToolCatalog.java (tools.json loader)
 ```
 
 ## Quick start (desktop)

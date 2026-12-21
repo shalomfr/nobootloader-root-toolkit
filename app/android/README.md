@@ -3,7 +3,7 @@
 A companion for on-device, user-authorized diagnostics and for browsing the
 repository's documented tool catalog from the phone itself.
 
-## Scope (v0.4)
+## Scope (v0.5)
 
 - Display device/build information: manufacturer, model, codename, Android,
   SDK, security patch, SoC (API 31+), kernel, ABI, build ID.
@@ -19,6 +19,10 @@ repository's documented tool catalog from the phone itself.
 - Detect an already installed root manager (Magisk, KernelSU, APatch, `su`).
 - Run **mtk-su** on compatible MediaTek devices to obtain temporary root, and
   run user-entered commands in that root shell (see below).
+- Drive the **unisoc-su** flow on compatible Unisoc devices up to Android 13:
+  compatibility checks, EngineerMode/dialer shortcuts, a direct TCP client for
+  the EngineerMode reverse shell, and the pinned `unisoc-su.sh` + `cli-pie`
+  root client (see below).
 - Clearly report unavailable permissions instead of attempting hidden privilege
   escalation.
 
@@ -58,6 +62,68 @@ Limits worth knowing before pressing the button:
   reports this and stops; the same build on Android 9 still works.
 - `dm-verity` is usually active on Android 6+, so remounting `/system` fails and
   forcing it can leave the device unusable.
+
+## Unisoc-SU (EngineerMode + cmd_services)
+
+The **Root access (Unisoc-SU)** section drives the flow documented in
+[`docs/unisoc-su.md`](../../docs/unisoc-su.md) on Unisoc/Spreadtrum devices up
+to Android 13. It gives temporary root through the `cmd_services` service
+(abstract socket `cmd_skt`) and does not disable SELinux or any other
+protection.
+
+The EngineerMode preparation stays manual, because an ordinary app cannot run
+it:
+
+1. On newer models, run the upstream `UnisocEngSyshell_Enabler_Script.sh` from
+   adb or Shizuku (it also disables OTA apps; review it first).
+2. Dial `*#*#83781#*#*` — the app's "Dial EngineerMode code" button opens the
+   dialer with the code filled in — or use "Open EngineerMode" when the
+   package exposes a launch intent.
+3. In EngineerMode's "Adb shell" activity, run the reverse-shell listener.
+   "Copy listener cmd" copies `nc -s 127.0.0.1 -p 1234 -L sh -l`; "Copy toybox
+   listener" copies the `toybox nc` variant, and "Copy setprop cmd" copies
+   `setprop persist.sys.cmdservice.enable enable` for the timing step described
+   in `docs/unisoc-su.md`.
+
+After that the in-app controls take over:
+
+- **Check compatibility** reports the Android version (must be 13 or older),
+  whether `com.sprd.engineermode` and the `com.sammy.systools` helper (which
+  carries `cli-pie`) are installed, the hardware strings, `init.svc.cmd_services`
+  and any existing root manager, then probes `127.0.0.1:1234` and requires
+  `id -Z` to show the `u:r:sprd_engineermode_app` SELinux domain.
+- **Connect shell** opens the TCP connection directly from Java; no terminal app
+  or `nc` binary is needed on the app side. **Run command** executes one command
+  in that system shell.
+- **Enter root shell (unisoc-su.sh)** downloads the upstream script from a
+  pinned commit, verifies its SHA-256, writes it to `/sdcard/unisoc-su.sh`
+  through the system shell and runs it. The script puts the `com.sammy.systools`
+  library directory on `PATH` and starts `cli-pie`, the `cmd_skt` client. The
+  app then sends each command line to `cli-pie` (one line of at most 255 bytes,
+  the `fgets` limit) and shows the `Server response:` block. **Exit root shell**
+  sends `exit` and returns to the system shell.
+
+The script is GPL-3.0 and, like the mtk-su archive, is **never committed**. It
+is pinned to commit `d862639979134b76a93248afe98f301a4b61e1d4`:
+
+```
+https://raw.githubusercontent.com/Skorpion96/unisoc-su/d862639979134b76a93248afe98f301a4b61e1d4/unisoc-su%20shell%20scripts/unisoc-su.sh
+SHA-256 f0085dd58feec1cbf05a7be7ce924afbee757fe6bbe00967bacd2499377323d7
+```
+
+A checksum mismatch stops before anything is run.
+
+Limits worth knowing:
+
+- Android 14+ removed the `sharedUserId` from EngineerMode, so SELinux denies
+  executing `cli-pie`; the app reports this and does not try.
+- SELinux stays enforcing, so root commands are limited to what the
+  `cmd_services` context allows. On newer devices the service switches off when
+  no client is connected, so the EngineerMode timing step still applies.
+- Root is temporary: it is gone when the connection/process ends or the device
+  reboots. Nothing is installed as an SU manager and no partition is written.
+- The app does not bundle `com.sammy.systools`; install the upstream helper
+  from the Skorpion96/unisoc-su repository yourself.
 
 ## Tool catalog
 
@@ -125,13 +191,14 @@ not a measurement of the device.
 
 ## Important
 
-An ordinary Android application cannot grant itself root unless a matching
-kernel flaw is present. The diagnostics report never requests root; the MTK-SU
-section asks for it only when you press its button, and only on MediaTek
-hardware it recognises. Root lasts until the process exits and disappears on
-reboot. The app can only target `mtk-su`; all other documented workflows
-(`unisoc-su`, the Qualcomm/Mali drivers, PC-assisted chains) remain catalog
-entries only.
+An ordinary Android application cannot grant itself root unless a matching flaw
+or exposed privileged interface is present. The diagnostics report never
+requests root. The MTK-SU and Unisoc-SU sections request it only when you press
+their buttons: mtk-su runs on MediaTek hardware it recognises (Android 9 or
+older), and the Unisoc-SU section only talks to a reverse shell you started
+yourself in EngineerMode (Android 13 or older). Root lasts until the process or
+connection ends and disappears on reboot. Other documented workflows (the
+Qualcomm/Mali drivers, PC-assisted chains) remain catalog entries only.
 
 A catalog entry is not proof of compatibility. Always confirm the exact build
 (`uname -r`, model, SPL) in the Finder and the upstream README before running

@@ -9,6 +9,9 @@
         </intent>
         <!-- Verified catalog package, so "Open app" works on Android 11+. -->
         <package android:name="com.littlecodesauce.oplusroot" />
+        <!-- Unisoc-SU helpers: EngineerMode and the systools app that carries cli-pie. -->
+        <package android:name="com.sprd.engineermode" />
+        <package android:name="com.sammy.systools" />
     </queries>
     <application
         android:allowBackup="false"

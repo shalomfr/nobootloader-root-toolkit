@@ -69,6 +69,24 @@ adb shell sh /sdcard/Documents/unisoc-su.sh
 ```
 > הפקודות המדויקות משתנות בין גרסאות; עקוב אחרי הסקריפט בריפו עצמו.
 
+## באפליקציית ה-companion
+
+האפליקציה (`app/android`, גרסה 0.5.0) מספקת סעיף **Root access (Unisoc-SU)**:
+
+- **בדיקת תאימות** — גרסת Android (חייבת להיות 13 ומטה), נוכחות `com.sprd.engineermode`, נוכחות אפליקציית העזר `com.sammy.systools` (שממנה מגיע `cli-pie`), מחרוזות חומרה, מצב `init.svc.cmd_services` וזיהוי root קיים.
+- **קיצורי דרך ידניים** — פתיחת EngineerMode (אם לחבילה יש launch intent), חיוג `*#*#83781#*#*`, והעתקת הפקודות שיש להקליד ב-Adb shell activity של EngineerMode: `nc -s 127.0.0.1 -p 1234 -L sh -l` (או `toybox nc ...` לפי ה-Enabler) ו-`setprop persist.sys.cmdservice.enable enable`.
+- **שלבי ההפעלה ב-EngineerMode נשארים ידניים** — הרצת `UnisocEngSyshell_Enabler_Script.sh` ב-adb/Shizuku (נדרשת בדגמים חדשים), קודי החיוג ו-`*983*673636#`, ופתיחת ה-listener מתוך Adb shell activity אינם ניתנים לביצוע מאפליקציה רגילה, ולכן הם מוצגים כהוראות וכפתורי העתקה בלבד.
+- **חיבור ל-system shell** — האפליקציה מתחברת ב-TCP ישירות ל-`127.0.0.1:1234` (ללא `nc` או אפליקציית טרמינל), ומאמתת שהפלט של `id -Z` מכיל את הדומיין `u:r:sprd_engineermode_app` לפני שהיא מריצה פקודות.
+- **כניסה ל-root** — מורידה את `unisoc-su.sh` מ-commit מוצמד, בודקת SHA-256, כותבת אותו ל-`/sdcard/unisoc-su.sh` דרך ה-system shell ומריצה `sh /sdcard/unisoc-su.sh`. הסקריפט מריץ `cli-pie` מתוך `com.sammy.systools`; האפליקציה שולחת כל פקודה כשורה אחת ל-`cli-pie` ומציגה את גוש ה-`Server response:` שמוחזר מ-`cmd_skt`.
+- **מגבלות** — כל פקודה ל-`cli-pie` היא שורה אחת עד 255 בתים (`fgets`), SELinux נשאר enforcing, ה-root זמני ונעלם בסיום החיבור או ב-reboot, ו-`com.sammy.systools` אינו נארז ב-APK (יש להתקין אותו ממאגר המקור).
+
+```
+https://raw.githubusercontent.com/Skorpion96/unisoc-su/d862639979134b76a93248afe98f301a4b61e1d4/unisoc-su%20shell%20scripts/unisoc-su.sh
+SHA-256 f0085dd58feec1cbf05a7be7ce924afbee757fe6bbe00967bacd2499377323d7
+```
+
+הסקריפט ב-GPL-3.0 ולכן אינו מועתק ל-repo; הוא נמשך מהכתובת המוצמדת בזמן ריצה ונבדק מול ה-SHA-256. אי-התאמה עוצרת הכול לפני הרצה.
+
 ## מקורות
 
 - https://github.com/Skorpion96/unisoc-su

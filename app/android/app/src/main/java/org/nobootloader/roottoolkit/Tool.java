@@ -145,10 +145,12 @@ public final class Tool {
                 text.append("• ").append(requirement).append('\n');
             }
         }
-        text.append("\nCatalog entry only: the app ships no tool code. MTK-SU is the one ")
-                .append("binary it can run, and only after verifying it. A matching build is ")
-                .append("not proof of compatibility — confirm with the Finder and the upstream ")
-                .append("project before running anything.");
+        text.append("\nCatalog entry only: the catalog ships no tool code. The app can fetch ")
+                .append("and run pinned components only after verifying them by SHA-256 ")
+                .append("(mtk-su, or unisoc-su.sh and cli-pie through EngineerMode's shell), ")
+                .append("and only when you press a button. A matching build is not proof of ")
+                .append("compatibility — confirm with the Finder and the upstream project ")
+                .append("before running anything.");
         return text.toString();
     }
 }
