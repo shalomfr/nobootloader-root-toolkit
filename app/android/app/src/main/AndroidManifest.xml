@@ -5,6 +5,8 @@
             <action android:name="android.intent.action.VIEW" />
             <data android:scheme="https" />
         </intent>
+        <!-- Verified catalog package, so "Open app" works on Android 11+. -->
+        <package android:name="com.littlecodesauce.oplusroot" />
     </queries>
     <application
         android:allowBackup="false"

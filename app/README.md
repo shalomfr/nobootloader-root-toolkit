@@ -13,6 +13,11 @@ v0.2 metadata report, the desktop app now discovers boot-related partitions
 from `/dev/block/by-name` and summarizes the security posture (SELinux, verified
 boot, bootloader lock state) using read-only commands only.
 
+The Android companion also ships a descriptive catalog of the 14 documented
+tools, sorted by whether they run fully on-device, partially (port/app exists
+while the official chain needs ADB), or only with a PC. It bundles no exploit
+code and links to upstream repositories and this repo's docs.
+
 ## Initial goals
 
 - [x] Detect attached devices through ADB.
@@ -41,6 +46,9 @@ boot, bootloader lock state) using read-only commands only.
 - Show compatibility confidence and known risks; do not claim a method works
   without evidence.
 - Do not guess: unknown properties stay empty and are reported as unknown.
+- The on-device catalog is metadata only; it bundles no exploit code, APK,
+  binary, or kernel module, and never launches a tool by an unverified package
+  name.
 
 ## Actual layout
 
@@ -50,14 +58,17 @@ app/
   desktop/                 # Python 3.11+ / PySide6 control center
     main.py                # ADB inspection, partitions, security, JSON report, Finder, CLI
     requirements.txt
-    tests/                 # 34 pure unit tests (no ADB, no PySide6)
-  android/                 # Java companion for on-device public build info
+    tests/                 # 43 pure unit tests (no ADB, no PySide6)
+  android/                 # Java companion: build info + on-device tool catalog
     settings.gradle.kts
     build.gradle.kts
     app/
       build.gradle.kts
       src/main/AndroidManifest.xml
+      src/main/assets/tools.json   # 14 documented tools, metadata only
       src/main/java/org/nobootloader/roottoolkit/MainActivity.java
+      src/main/java/org/nobootloader/roottoolkit/Tool.java
+      src/main/java/org/nobootloader/roottoolkit/ToolCatalog.java
 ```
 
 ## Quick start (desktop)
@@ -135,8 +146,9 @@ instead of receiving a guessed value.
 3. **Local matching** — load the Finder dataset from a generated JSON export and
    show the same statuses offline; keep the browser Finder as the source of truth.
 4. **Android companion parity** — share the same JSON schema and Finder link;
-   partition listing stays desktop-only because `/dev/block/by-name` is not
-   readable by ordinary apps.
+   the companion now also lists the 14 documented tools with their documented
+   on-device viability. Partition listing stays desktop-only because
+   `/dev/block/by-name` is not readable by ordinary apps.
 5. **Audit log** — append every action (timestamp, serial, command shape) to a
    local log without secrets, to make support reports reproducible.
 

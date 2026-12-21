@@ -1,6 +1,7 @@
 package org.nobootloader.roottoolkit;
 
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
@@ -8,7 +9,9 @@ import android.content.Intent;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.view.View;
 import android.widget.Button;
+import android.widget.CheckBox;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -17,6 +20,10 @@ import android.widget.Toast;
 import org.json.JSONException;
 import org.json.JSONObject;
 
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.List;
 import java.util.Locale;
 
 /**
@@ -34,10 +41,22 @@ public final class MainActivity extends Activity {
 
     private String reportJson = "{}";
     private String finderUrl = FINDER_BASE;
+    private final List<Tool> tools = new ArrayList<>();
+    private LinearLayout toolList;
+    private TextView toolCount;
+    private CheckBox showPc;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        tools.addAll(ToolCatalog.load(this));
+        Collections.sort(tools, new Comparator<Tool>() {
+            @Override
+            public int compare(Tool left, Tool right) {
+                int byRank = Integer.compare(left.rank(), right.rank());
+                return byRank != 0 ? byRank : left.name.compareToIgnoreCase(right.name);
+            }
+        });
 
         ScrollView scroll = new ScrollView(this);
         LinearLayout layout = new LinearLayout(this);
@@ -55,6 +74,33 @@ public final class MainActivity extends Activity {
         info.setTextSize(16);
         info.setPadding(0, pad, 0, pad);
         layout.addView(info);
+
+        TextView catalogTitle = new TextView(this);
+        catalogTitle.setText("On-device tool catalog");
+        catalogTitle.setTextSize(20);
+        layout.addView(catalogTitle);
+
+        toolCount = new TextView(this);
+        toolCount.setTextSize(14);
+        toolCount.setPadding(0, pad / 2, 0, pad / 2);
+        layout.addView(toolCount);
+
+        TextView catalogHint = new TextView(this);
+        catalogHint.setText("Descriptive catalog only: no exploit code, APK, binary or kernel "
+                + "module is bundled. Open the upstream repository and confirm the build "
+                + "with the Finder before running anything.");
+        catalogHint.setTextSize(13);
+        catalogHint.setPadding(0, 0, 0, pad / 2);
+        layout.addView(catalogHint);
+
+        showPc = new CheckBox(this);
+        showPc.setText("Show PC-assisted tools too");
+        showPc.setOnCheckedChangeListener((buttonView, isChecked) -> renderTools());
+        layout.addView(showPc);
+
+        toolList = new LinearLayout(this);
+        toolList.setOrientation(LinearLayout.VERTICAL);
+        layout.addView(toolList);
 
         Button share = new Button(this);
         share.setText("Share JSON report");
@@ -74,8 +120,119 @@ public final class MainActivity extends Activity {
         scroll.addView(layout);
         setContentView(scroll);
 
+        renderTools();
         reportJson = buildReportJson();
         finderUrl = buildFinderUrl();
+    }
+
+    private void renderTools() {
+        if (toolList == null) {
+            return;
+        }
+        toolList.removeAllViews();
+        int shown = 0;
+        for (Tool tool : tools) {
+            if (!showPc.isChecked() && !tool.isOnDevice()) {
+                continue;
+            }
+            Button button = new Button(this);
+            button.setAllCaps(false);
+            button.setText(tool.buttonLabel());
+            button.setOnClickListener(v -> showTool(tool));
+            toolList.addView(button, new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT));
+            shown++;
+        }
+        if (shown == 0) {
+            TextView empty = new TextView(this);
+            empty.setText("No tools match the current filter.");
+            toolList.addView(empty);
+        }
+        updateToolCount();
+    }
+
+    private void updateToolCount() {
+        if (toolCount == null) {
+            return;
+        }
+        int full = ToolCatalog.count(tools, "yes");
+        int partial = ToolCatalog.count(tools, "partial");
+        int pc = ToolCatalog.count(tools, "no");
+        toolCount.setText(full + " fully on-device  ·  " + partial + " partial  ·  "
+                + pc + " PC-assisted  ·  " + tools.size() + " documented");
+    }
+
+    private void showTool(Tool tool) {
+        int pad = (int) (20 * getResources().getDisplayMetrics().density);
+        LinearLayout content = new LinearLayout(this);
+        content.setOrientation(LinearLayout.VERTICAL);
+        content.setPadding(pad, pad, pad, 0);
+
+        TextView body = new TextView(this);
+        body.setText(tool.describe());
+        body.setTextSize(15);
+        body.setTextIsSelectable(true);
+        ScrollView scroll = new ScrollView(this);
+        scroll.addView(body);
+        content.addView(scroll, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
+
+        final AlertDialog[] holder = new AlertDialog[1];
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setPadding(0, pad / 2, 0, 0);
+        addDialogButton(row, "Upstream", v -> openUrl(tool.repoUrl));
+        addDialogButton(row, "Docs", v -> openUrl(tool.docsUrl));
+        if (!tool.packageName.isEmpty() && isInstalled(tool.packageName)) {
+            addDialogButton(row, "Open app", v -> openPackage(tool.packageName));
+        }
+        addDialogButton(row, "Close", v -> {
+            if (holder[0] != null) {
+                holder[0].dismiss();
+            }
+        });
+        content.addView(row);
+
+        AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle(tool.name)
+                .setView(content)
+                .create();
+        holder[0] = dialog;
+        dialog.show();
+    }
+
+    private void addDialogButton(LinearLayout row, String label, View.OnClickListener listener) {
+        Button button = new Button(this);
+        button.setAllCaps(false);
+        button.setText(label);
+        button.setOnClickListener(listener);
+        row.addView(button, new LinearLayout.LayoutParams(
+                0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+    }
+
+    private void openUrl(String url) {
+        if (url == null || url.trim().isEmpty()) {
+            return;
+        }
+        try {
+            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
+        } catch (RuntimeException exc) {
+            Toast.makeText(this, "No browser available", Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private boolean isInstalled(String packageName) {
+        return getPackageManager().getLaunchIntentForPackage(packageName) != null;
+    }
+
+    private void openPackage(String packageName) {
+        Intent launch = getPackageManager().getLaunchIntentForPackage(packageName);
+        if (launch == null) {
+            Toast.makeText(this, "App is not installed", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        startActivity(launch);
     }
 
     private String buildSummary() {

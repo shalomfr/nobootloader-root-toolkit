@@ -1,0 +1,290 @@
+{
+  "schema": 1,
+  "updated": "2026-12-21",
+  "source": "docs/finder-data.js + docs/*.md",
+  "note": "Catalog only. No exploit code, APK, binary or kernel module is bundled. Every entry points to its upstream repository and documentation.",
+  "tools": [
+    {
+      "id": "dirtyfrag",
+      "name": "DirtyFrag / DFRoot",
+      "cve": "CVE-2026-43284",
+      "category": "kernel",
+      "mode": "apk",
+      "on_device": "yes",
+      "run": "אפליקציה מלאה (Samsung-first). אין צורך ב-Shizuku או במחשב.",
+      "summary": "page-cache write דרך XFRM/ESP (AES-CBC) → shellcode ב-libc++.so → dfroot.ko → SELinux permissive → ksud late-load.",
+      "requires": [
+        "מנהל SU עם libksud.so (ב-Samsung: diabl0w/KernelSU)",
+        "קרנל פגיע ל-CVE-2026-43284",
+        "גיבוי; כשל באמצע ⇒ reboot"
+      ],
+      "manager": "KernelSU / KernelSU-Next / KowSU / BakaSU (Samsung: diabl0w)",
+      "persistence": "temp",
+      "doc": "dirtyfrag.md",
+      "docs": "https://github.com/unisocsu/nobootloader-root-toolkit/blob/main/docs/dirtyfrag.md",
+      "repo": "https://github.com/mitschud/DirtyFrag"
+    },
+    {
+      "id": "dirtywrap",
+      "name": "DirtyWrap / DWRoot",
+      "cve": "CVE-2026-145930",
+      "category": "kernel",
+      "mode": "mixed",
+      "on_device": "partial",
+      "run": "אפליקציית DWRoot רצה על המכשיר; השרשרת הרשמית מופצת כבינארי סטטי ל-adb shell.",
+      "summary": "page-cache write דרך kTLS (sk_msg_clone cursor-wrap) → netd root shell → dfroot.ko → SELinux permissive → ksud.",
+      "requires": [
+        "CONFIG_TLS=y או מודול tls טעון",
+        "ל-DirtyWrap-Android: גישת adb shell (uid 2000)",
+        "Log buffer בהגדרות מפתחים אינו במצב Off"
+      ],
+      "manager": "KernelSU family (שלב late-load אופציונלי)",
+      "persistence": "temp",
+      "doc": "dirtywrap.md",
+      "docs": "https://github.com/unisocsu/nobootloader-root-toolkit/blob/main/docs/dirtywrap.md",
+      "repo": "https://github.com/VoidInTheShell/DWRoot"
+    },
+    {
+      "id": "cve-2026-43499-ghostlock",
+      "name": "GhostLock",
+      "cve": "CVE-2026-43499",
+      "category": "kernel",
+      "mode": "mixed",
+      "on_device": "partial",
+      "run": "השרשרת הרשמית: בינאריים וסקריפטים דרך adb. קיימים פורטים כאפליקציה (למשל Root-My-Galaxy).",
+      "summary": "futex-PI UAF (remove_waiter) → stack reclaim → arbitrary R/W → patch cred + כיבוי SELinux, עם עקיפת kCFI/KPTI/KASLR.",
+      "requires": [
+        "CONFIG_FUTEX_PI=y",
+        "offsets/פורט לפי build",
+        "הסתברותי; כשל ⇒ reboot"
+      ],
+      "manager": "KernelSU family לפי הפורט",
+      "persistence": "temp",
+      "doc": "cve-2026-43499-ghostlock.md",
+      "docs": "https://github.com/unisocsu/nobootloader-root-toolkit/blob/main/docs/cve-2026-43499-ghostlock.md",
+      "repo": "https://github.com/NebuSec/CyberMeowfia/tree/main/IonStack/CVE-2026-43499"
+    },
+    {
+      "id": "cve-2026-98260",
+      "name": "CVE-2026-98260",
+      "cve": "CVE-2026-98260",
+      "category": "kernel",
+      "mode": "mixed",
+      "on_device": "partial",
+      "run": "CLI דרך adb; פורט אפליקציה עם Shizuku קיים ל-iQOO Z9 Turbo.",
+      "summary": "POSIX CPU timer UAF → tracefs leak → order-1 slab reclaim → rb_erase zero-write ל-cred/selinux_state → ksud late-load.",
+      "requires": [
+        "build/offsets מדויקים",
+        "tracefs ו-/proc/slabinfo קריאים",
+        "אין להרוג תהליך parked — reboot בלבד"
+      ],
+      "manager": "KernelSU (למשל me.weishu.kernelsu)",
+      "persistence": "temp",
+      "doc": "cve-2026-98260.md",
+      "docs": "https://github.com/unisocsu/nobootloader-root-toolkit/blob/main/docs/cve-2026-98260.md",
+      "repo": "https://github.com/Dream-Rainy/CVE-2026-98260"
+    },
+    {
+      "id": "cve-2026-99491",
+      "name": "CVE-2026-99491 (+ CVE-2026-98499)",
+      "cve": "CVE-2026-99491",
+      "category": "kernel",
+      "mode": "mixed",
+      "on_device": "partial",
+      "run": "בינארי דרך adb; אפליקציית uhidroot (Shizuku) ל-OPPO/OnePlus/realme.",
+      "summary": "Wacom HID sibling UAF דרך /dev/uhid → skb spray → input_event 8-byte writes → finit_module → ksud late-load.",
+      "requires": [
+        "גישה ל-/dev/uhid (uid 2000 shell)",
+        "build/offsets מדויקים",
+        "מנהל SU עם libksud.so"
+      ],
+      "manager": "KernelSU family",
+      "persistence": "temp",
+      "doc": "cve-2026-99491.md",
+      "docs": "https://github.com/unisocsu/nobootloader-root-toolkit/blob/main/docs/cve-2026-99491.md",
+      "repo": "https://github.com/Yunnijian/CVE-2026-99491"
+    },
+    {
+      "id": "cve-2026-64560",
+      "name": "CVE-2026-64560",
+      "cve": "CVE-2026-64560",
+      "category": "kernel",
+      "mode": "mixed",
+      "on_device": "partial",
+      "run": "PoC trigger דרך adb; שרשראות מלאות דורשות פורט לפי build. חלק מהפורטים הם אפליקציה/כלי Go.",
+      "summary": "POSIX CPU timer non-leader exec race → UAF ב-k_itimer שעדיין מקושר ל-rbtree. ה-PoC הציבורי הוא trigger בלבד.",
+      "requires": [
+        "פורט מלא לפי build (אין שרשרת root כללית)",
+        "temp root — reboot מנקה",
+        "בשרשראות מלאות: CONFIG_MODULE_SIG_FORCE כבוי"
+      ],
+      "manager": "לפי הפורט",
+      "persistence": "temp",
+      "doc": "cve-2026-64560.md",
+      "docs": "https://github.com/unisocsu/nobootloader-root-toolkit/blob/main/docs/cve-2026-64560.md",
+      "repo": "https://github.com/villager1314/CVE-2026-64560-Analysis"
+    },
+    {
+      "id": "rebirthroot",
+      "name": "RebirthRoot",
+      "cve": "CVE-2026-143204",
+      "category": "kernel",
+      "mode": "shizuku",
+      "on_device": "yes",
+      "run": "APK + Shizuku. כולל Root terminal מובנה לאחר ההצלחה.",
+      "summary": "Use-After-Rebirth ב-TCP out-of-order queue → KASLR/cred leak → caps + SELinux permissive → ptrace ל-ueventd → shell מקומי → ksud late-load.",
+      "requires": [
+        "Shizuku פעיל (uid 2000)",
+        "Android 11+ (minSdk 30)",
+        "build/offsets מותאמים — אומת רק על Nothing Phone 2"
+      ],
+      "manager": "KernelSU Next / KernelSU / BakaSU / ReSukiSU",
+      "persistence": "temp",
+      "doc": "rebirthroot.md",
+      "docs": "https://github.com/unisocsu/nobootloader-root-toolkit/blob/main/docs/rebirthroot.md",
+      "repo": "https://github.com/xplicit-dev/RebirthRoot"
+    },
+    {
+      "id": "cve-2026-43049-ffwheel",
+      "name": "FFWheel",
+      "cve": "CVE-2026-43049",
+      "category": "kernel",
+      "mode": "pc",
+      "on_device": "no",
+      "run": "בנייה והוצאה מהמחשב (make + adb), Pixel-focused. לא נארז כאפליקציה.",
+      "summary": "HID/hidpp_probe UAF דרך /dev/uhid → KASLR + linear-map leak → fake pipe_buffer → patch cred + selinux_state → finit_module.",
+      "requires": [
+        "GKI / Pixel עם offsets ל-build",
+        "TARGET מתאים ו-RECIPE=ffwheel",
+        "מנהל KernelSU עם ksud תואם KMI"
+      ],
+      "manager": "me.weishu.kernelsu",
+      "persistence": "temp",
+      "doc": "cve-2026-43049-ffwheel.md",
+      "docs": "https://github.com/unisocsu/nobootloader-root-toolkit/blob/main/docs/cve-2026-43049-ffwheel.md",
+      "repo": "https://github.com/JingMatrix/pixel-ksu-root"
+    },
+    {
+      "id": "sesame",
+      "name": "Sesame",
+      "cve": "CVE-2026-43499 + CVE-2026-98260",
+      "category": "kernel",
+      "mode": "apk",
+      "on_device": "yes",
+      "run": "APK אחד; בוחר GhostLock או InfinityCore Timer לפי הקרנל, עם מחולל פרופילים.",
+      "summary": "כלי-על: GhostLock + InfinityCore Timer + פרופילים מ-kernel image. 77 פרופילים ל-38 דגמים.",
+      "requires": [
+        "Android 12+",
+        "מנהל KernelSU-family מותקן",
+        "פרופיל לפי build — לא להעביר בין קרנלים"
+      ],
+      "manager": "KernelSU family (Samsung: diabl0w)",
+      "persistence": "temp",
+      "doc": "sesame.md",
+      "docs": "https://github.com/unisocsu/nobootloader-root-toolkit/blob/main/docs/sesame.md",
+      "repo": "https://github.com/Haoyu-UT/sesame-root"
+    },
+    {
+      "id": "shark-en",
+      "name": "Shark-en",
+      "cve": "CVE-2026-99491 + CVE-2026-98260",
+      "category": "kernel",
+      "mode": "apk",
+      "on_device": "yes",
+      "run": "APK; ערוץ הרשאה Stellar או Shizuku, ללא מחשב.",
+      "summary": "כלי-על: 99491 (WACOM) + 98260 (runner/Timer) → LKM של המנהל הנבחר (late-load).",
+      "requires": [
+        "OnePlus / OPPO / realme",
+        "התאמה לפי uname -r מלא",
+        "ערוץ הרשאה: Shizuku פעיל או Stellar",
+        "אחד מ-7 מנהלי SU נתמכים"
+      ],
+      "manager": "KernelSU / KernelSU Next / BakaSU / SukiSU Ultra / SukiSU Nova / YukiSU / FinaSU",
+      "persistence": "temp",
+      "doc": "shark-en.md",
+      "docs": "https://github.com/unisocsu/nobootloader-root-toolkit/blob/main/docs/shark-en.md",
+      "repo": "https://github.com/kpgc10kai/Shark-en"
+    },
+    {
+      "id": "oplus-multi-root",
+      "name": "Oplus Multi Root",
+      "cve": "CVE-2026-99491 + CVE-2026-98260",
+      "category": "kernel",
+      "mode": "apk",
+      "on_device": "yes",
+      "run": "APK עם Shizuku או ADB אלחוטי מובנה (ללא Shizuku).",
+      "summary": "מריץ 99491 או 98260 כ-shell וטוען LKM של המנהל. אחרי reboot עובר אוטומטית למסלול ה-CVE הזמין.",
+      "requires": [
+        "OPPO / OnePlus / realme",
+        "פרופיל לפי uname -r מלא",
+        "מנהל SU מותקן מראש (האפליקציה לא אורזת מנהל)"
+      ],
+      "manager": "KernelSU Next / BakaSU / SukiSU Ultra / SukiSU Nova ועוד",
+      "persistence": "temp",
+      "package": "com.littlecodesauce.oplusroot",
+      "doc": "oplus-multi-root.md",
+      "docs": "https://github.com/unisocsu/nobootloader-root-toolkit/blob/main/docs/oplus-multi-root.md",
+      "repo": "https://github.com/touchscale/Oplus-Multi-Root"
+    },
+    {
+      "id": "unisoc-su",
+      "name": "unisoc-su",
+      "cve": "CVE-2025-31710",
+      "category": "chipset",
+      "mode": "terminal",
+      "on_device": "yes",
+      "run": "EngineerMode במכשיר; קיים מסלול אופליין/system shell ללא adb או Shizuku.",
+      "summary": "com.sprd.engineermode → socket cmd_skt של cmd_services (רץ כ-root) → root shell. SELinux נשאר Enforcing.",
+      "requires": [
+        "צ'יפסט Unisoc / Spreadtrum",
+        "עד Android 13 (מ-Android 14 ה-sharedUserId הוסר)",
+        "השירות נכבה אם אין לקוח מחובר — התזמון קריטי"
+      ],
+      "manager": "ללא מנהל SU (root shell מוגבל)",
+      "persistence": "unknown",
+      "doc": "unisoc-su.md",
+      "docs": "https://github.com/unisocsu/nobootloader-root-toolkit/blob/main/docs/unisoc-su.md",
+      "repo": "https://github.com/Skorpion96/unisoc-su"
+    },
+    {
+      "id": "mtk-su",
+      "name": "mtk-su",
+      "cve": "",
+      "category": "chipset",
+      "mode": "terminal",
+      "on_device": "yes",
+      "run": "בינארי arm/arm64; ניתן להריץ מאפליקציית טרמינל במכשיר או דרך adb.",
+      "summary": "ניצול חולשה בעיצוב התוכנה של MediaTek להעלאת shell ל-root זמני, ללא unlock bootloader.",
+      "requires": [
+        "MediaTek MT67xx / MT81xx ומכשירים ברשימה המאושרת",
+        "קרנל/FW לא מתוקן (בעיקר 2019 ומטה)",
+        "הרצת בינארי arm או arm64"
+      ],
+      "manager": "ללא (root זמני; ניתן להשתמש כנקודת קפיצה)",
+      "persistence": "temp",
+      "doc": "mtk-su.md",
+      "docs": "https://github.com/unisocsu/nobootloader-root-toolkit/blob/main/docs/mtk-su.md",
+      "repo": "https://github.com/pikpikcu/mtk-su"
+    },
+    {
+      "id": "mitv4-utgard-lpe",
+      "name": "MiTV4 / Amlogic Utgard LPE",
+      "cve": "",
+      "category": "chipset",
+      "mode": "pc",
+      "on_device": "no",
+      "run": "בינאריים נדחפים ב-adb. הפורט משנה /system ומתקין su, ולכן אינו אפליקציה רגילה.",
+      "summary": "mali_mem_validation_check() == OK → MALI_IOC_MEM_BIND לכל כתובת → GPU DMA → sys_call_table → SELinux permissive → core_pattern.",
+      "requires": [
+        "Xiaomi MiTV4 (Amlogic S905L2) / Mali-400 Utgard",
+        "Linux 3.14.29, Android 6",
+        "build/firmware ספציפי — כתובות אחרות עלולות ל-panic"
+      ],
+      "manager": "מתקין su ב-/system (persistent עד הסרה ידנית)",
+      "persistence": "persistent",
+      "doc": "mitv4-utgard-lpe.md",
+      "docs": "https://github.com/unisocsu/nobootloader-root-toolkit/blob/main/docs/mitv4-utgard-lpe.md",
+      "repo": "https://github.com/Yeuoly/mitv4-utgard-lpe"
+    }
+  ]
+}
