@@ -13,7 +13,7 @@ metadata report, it discovers boot-related partitions from `/dev/block/by-name`
 and summarizes the security posture (SELinux, verified boot, bootloader lock
 state) using read-only commands only.
 
-The Android companion (v0.7.0) also ships a descriptive catalog of the 14
+The Android companion (v0.8.0) also ships a descriptive catalog of the 14
 documented tools, sorted by whether they run fully on-device, partially
 (port/app exists while the official chain needs ADB), or only with a PC. The
 catalog itself bundles no exploit code and links to upstream repositories and
@@ -36,9 +36,15 @@ port exists in the docs for Android 11. A separate opt-in build
 Android 11 fork APK (`com.ghostlock.app`, arm64-v8a, `minSdk = 30`) and can hand
 it to Android's package installer after an explicit in-app warning and the
 system confirmation screen; it cannot install silently and never runs the fork
-or exploit automatically. The module runs from Android 4.2 (API 17) and falls
-back to explicit `unknown` values for build fields that older releases do not
-expose.
+or exploit automatically. A second opt-in flag (`-PbundleKernelSuManager=true`)
+stages the checksum-pinned BakaSU `v1.0.0` manager APK from `Baka-SU/BakaSU`
+(`com.resukisu.resukisu`, arm64-v8a, `minSdk = 26`, GPL-3.0), the KernelSU-family
+manager whose `libksud.so` the fork looks for, and offers an **התקנת BakaSU**
+button with the same warning and system-installer flow. Installing BakaSU alone
+does not grant root or load KernelSU, and neither the fork nor BakaSU has a
+verified Exynos/Android 11 profile or KMI. The module runs from Android 4.2
+(API 17) and falls back to explicit `unknown` values for build fields that
+older releases do not expose.
 
 ## Initial goals
 
@@ -70,8 +76,9 @@ expose.
 - Do not guess: unknown properties stay empty and are reported as unknown.
 - The on-device catalog is metadata only and never launches a tool by an
   unverified package name. The only exception outside the catalog is the
-  separately disclosed GhostLock fork package (`com.ghostlock.app`), which the
-  user may open only after installing it manually. On Android the app runs only
+  separately disclosed GhostLock fork package (`com.ghostlock.app`) and the
+  BakaSU manager package (`com.resukisu.resukisu`, when installed by the user),
+  which the user may open only after installing them. On Android the app runs only
   components it fetches from pinned upstream sources and checks by SHA-256:
   the `mtk-su` binary (fetched on demand or staged by the opt-in offline build)
   and the `unisoc-su.sh` script (fetched on demand). Neither is committed to
@@ -80,7 +87,10 @@ expose.
   facts or opens the canonical LSPrivilege package (`org.lsposed.lsprivilege`)
   when it is already installed. Its opt-in fork build hands the pinned fork APK
   to Android's package installer and never loads or runs it itself; an ordinary
-  app cannot bypass the OS confirmation screen.
+  app cannot bypass the OS confirmation screen. The same opt-in build can also
+  bundle and hand off the pinned BakaSU manager APK (`com.resukisu.resukisu`);
+  installing that manager alone grants no root, and BakaSU's bundled late-load
+  KMIs and the fork's built-in profiles do not cover Android 11 or Exynos.
 
 ## Actual layout
 
@@ -90,7 +100,7 @@ app/
   desktop/                 # Python 3.11+ / PySide6 control center
     main.py                # ADB inspection, partitions, security, JSON report, Finder, CLI
     requirements.txt
-    tests/                 # 74 pure unit tests (no ADB, no PySide6)
+    tests/                 # 76 pure unit tests (no ADB, no PySide6)
   android/                 # Java companion: build info + on-device tool catalog
     settings.gradle.kts
     build.gradle.kts

@@ -6,9 +6,10 @@ import android.content.Intent;
 import android.content.pm.PackageInstaller;
 
 /**
- * Receives Android package-installer status callbacks for the bundled GhostLock
- * fork APK. When the system requests user confirmation it opens that installer
- * intent; otherwise it records the final success/failure text for the activity.
+ * Receives Android package-installer status callbacks for the opt-in bundled
+ * APK assets (the GhostLock fork and the BakaSU manager). When the system
+ * requests user confirmation it opens that installer intent; otherwise it
+ * records the final success/failure text for the activity.
  */
 public final class ApkInstallReceiver extends BroadcastReceiver {
 

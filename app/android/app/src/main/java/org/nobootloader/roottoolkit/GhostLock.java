@@ -20,9 +20,10 @@ import java.util.zip.GZIPInputStream;
  * boot image/kernel of the device, and a wrong port can panic the kernel or
  * bootloop the device. This class never executes an exploit. The default build
  * bundles no payload; an opt-in build may bundle the checksum-pinned community
- * Android 11 fork APK, which the activity can hand to Android's package
- * installer after explicit user confirmation. The canonical LSPrivilege app is
- * only opened when already installed.
+ * Android 11 fork APK and the BakaSU KernelSU-family manager APK, which the
+ * activity can hand to Android's package installer after explicit user
+ * confirmation. The canonical LSPrivilege app is only opened when already
+ * installed. Installing the manager alone grants no root.
  */
 final class GhostLock {
 
@@ -341,6 +342,10 @@ final class GhostLock {
                 + "Android 11; הפרופילים המובנים מיועדים לקרנלי Android 13–16. "
                 + "התאמה ל-build שלכם אינה ידועה, ופורט/פרופיל שגוי עלול לגרום ל-kernel "
                 + "panic או bootloop.\n\n"
+                + "להפעלת late-load נדרש גם ksud מתוך מנהל ממשפחת KernelSU. ב-build "
+                + "האופציונלי אפשר לצרף את BakaSU " + KernelSuManager.VERSION_NAME
+                + " (" + KernelSuManager.PACKAGE + "); התקנת המנהל לבדה אינה מעניקה root — "
+                + "היא רק מספקת את ksud, והניצול חייב להצליח עם פרופיל תואם ל-build.\n\n"
                 + "הכפתור רק מעביר את ה-APK למתקין של אנדרואיד; צריך לאשר במסך המערכת. "
                 + "האפליקציה לא תופעל ולא תריץ ניצול אוטומטית.";
     }
@@ -353,7 +358,9 @@ final class GhostLock {
         FutexState futex = futexPi();
         boolean appInstalled = isUpstreamAppInstalled(context);
         boolean forkInstalled = isForkInstalled(context);
-        boolean forkBundled = ApkInstaller.isBundled(context);
+        boolean forkBundled = ApkInstaller.isBundled(context, FORK_ASSET_NAME);
+        boolean managerInstalled = KernelSuManager.isInstalled(context);
+        boolean managerBundled = ApkInstaller.isBundled(context, KernelSuManager.ASSET_NAME);
         String manager = RootDetector.manager();
 
         text.append("=== GhostLock (CVE-2026-43499) — בדיקת התאמה ===\n");
@@ -377,6 +384,14 @@ final class GhostLock {
                 .append(forkInstalled ? "מותקן (לא מאומת)"
                         : (forkBundled ? "לא מותקן; ה-APK מצורף ל-build"
                                 : "לא מותקן; ה-APK אינו מצורף ל-build זה")).append("\n");
+        text.append("BakaSU — מנהל KernelSU-family (").append(KernelSuManager.PACKAGE).append("): ")
+                .append(managerInstalled ? "מותקן"
+                        : (managerBundled ? "לא מותקן; ה-APK מצורף ל-build"
+                                : "לא מותקן; ה-APK אינו מצורף ל-build זה")).append("\n");
+        if (managerInstalled) {
+            text.append("הערה: התקנת מנהל KernelSU-family לבדה אינה מעניקה root; נדרשים ")
+                    .append("ניצול ופרופיל/ksud תואמים.\n");
+        }
         text.append("\nסטטוס קרנל [").append(verdict.status).append("]: ")
                 .append(verdict.reason).append("\n");
         text.append("\nפורט ואפליקציה: ").append(portNote(exynos)).append("\n");
@@ -425,6 +440,13 @@ final class GhostLock {
                 + "או פרופיל Android 11, ופורט שגוי עלול לגרום ל-kernel panic או bootloop. "
                 + "\"התקנת פורק Android 11\" מעבירה את ה-APK למתקין של אנדרואיד וצריך לאשר "
                 + "במסך המערכת; ההפעלה ידנית בלבד.\n"
+                + "   • אם אין מנהל KernelSU-family מותקן: ה-build האופציונלי יכול לכלול את "
+                + "BakaSU " + KernelSuManager.VERSION_NAME + " (" + KernelSuManager.PACKAGE
+                + ", arm64-v8a, Android 8.0+, GPL-3.0), וכפתור \"התקנת BakaSU\" מעביר גם "
+                + "אותו למתקין של אנדרואיד. התקנת המנהל לבדה אינה מעניקה root; היא מספקת את "
+                + "libksud.so/ksud שאותו פורק יריץ כ-late-load רק לאחר שהניצול מצליח עם "
+                + "פרופיל תואם. ל-libksud.so של BakaSU יש KMI של GKI מ-android12-5.10 עד "
+                + "android17-6.18, בלי KMI ל-Android 11 (5.4) או לקרנלי 4.14/4.19.\n"
                 + "   • אם האפליקציה הרשמית מותקנת, \"פתיחת GhostLock App\" פותחת אותה. אחרת "
                 + "אפשר לפתוח את דף ההורדות מהסעיף.\n"
                 + "   • מסלול ADB upstream של NebuSec בונה preload.so ל-target מתוך CyberMeowfia "

@@ -11,34 +11,78 @@ import android.net.Uri;
 import android.os.Build;
 import android.provider.Settings;
 
-import android.os.Build;
-
 import java.io.InputStream;
 import java.io.OutputStream;
 
 /**
- * Hands the opt-in bundled community GhostLock fork APK to Android's package
- * installer through a PackageInstaller session. An ordinary app cannot install
- * an APK silently; the system confirmation screen is still shown. This class
- * never starts the installed app and never runs an exploit itself.
+ * Hands an opt-in bundled APK asset (the community GhostLock fork or the
+ * BakaSU KernelSU-family manager) to Android's package installer through a
+ * PackageInstaller session. An ordinary app cannot install an APK silently;
+ * the system confirmation screen is still shown. This class never starts the
+ * installed app and never runs an exploit itself.
  */
 final class ApkInstaller {
 
     static final String ACTION_INSTALL_RESULT =
             "org.nobootloader.roottoolkit.action.APK_INSTALL_RESULT";
 
-    private static final String ASSET_NAME = GhostLock.FORK_ASSET_NAME;
-    private static final String SESSION_NAME = "ghostlock-fork.apk";
     private static final String PREFS = "apk_installer";
     private static final String KEY_RESULT = "last_result";
+    private static final String KEY_PENDING_NAME = "pending_name";
+    private static final String KEY_PENDING_PACKAGE = "pending_package";
+
+    private static final class Target {
+        final String assetName;
+        final String sessionName;
+        final String displayName;
+        final String packageName;
+        final int requestCode;
+        final int minSdk;
+        final String minSdkLabel;
+        final String unavailableMessage;
+
+        Target(String assetName, String sessionName, String displayName,
+               String packageName, int requestCode, int minSdk,
+               String minSdkLabel, String unavailableMessage) {
+            this.assetName = assetName;
+            this.sessionName = sessionName;
+            this.displayName = displayName;
+            this.packageName = packageName;
+            this.requestCode = requestCode;
+            this.minSdk = minSdk;
+            this.minSdkLabel = minSdkLabel;
+            this.unavailableMessage = unavailableMessage;
+        }
+    }
+
+    private static final Target FORK = new Target(
+            GhostLock.FORK_ASSET_NAME,
+            "ghostlock-fork.apk",
+            "GhostLock Android 11 fork",
+            GhostLock.FORK_PACKAGE,
+            0,
+            30,
+            "Android 11+ (minSdk 30)",
+            "ה-APK של פורק GhostLock אינו נארז ב-build הזה.");
+
+    private static final Target KERNEL_SU_MANAGER = new Target(
+            KernelSuManager.ASSET_NAME,
+            "kernelsu-manager.apk",
+            KernelSuManager.DISPLAY_NAME + " " + KernelSuManager.VERSION_NAME
+                    + " (מנהל KernelSU)",
+            KernelSuManager.PACKAGE,
+            1,
+            KernelSuManager.MIN_SDK,
+            "Android 8.0+ (minSdk 26)",
+            "ה-APK של BakaSU (מנהל KernelSU) אינו נארז ב-build הזה.");
 
     private ApkInstaller() {
     }
 
-    static boolean isBundled(Context context) {
+    static boolean isBundled(Context context, String assetName) {
         InputStream input = null;
         try {
-            input = context.getAssets().open(ASSET_NAME);
+            input = context.getAssets().open(assetName);
             return true;
         } catch (Exception exc) {
             return false;
@@ -82,22 +126,37 @@ final class ApkInstaller {
     }
 
     /**
-     * Starts Android's installer for the bundled APK. Returns null when the
-     * installer was launched, otherwise a Hebrew error message. The user still
-     * has to confirm the installation in the system UI.
+     * Starts Android's installer for the bundled GhostLock fork APK. Returns
+     * null when the installer was launched, otherwise a Hebrew error message.
      */
     static String installBundledFork(Activity activity) {
-        if (!isBundled(activity)) {
-            return "ה-APK של פורק GhostLock אינו נארז ב-build הזה.";
+        return installBundled(activity, FORK);
+    }
+
+    /**
+     * Starts Android's installer for the bundled BakaSU manager APK. Returns
+     * null when the installer was launched, otherwise a Hebrew error message.
+     */
+    static String installBundledKernelSuManager(Activity activity) {
+        return installBundled(activity, KERNEL_SU_MANAGER);
+    }
+
+    private static String installBundled(Activity activity, Target target) {
+        if (!isBundled(activity, target.assetName)) {
+            return target.unavailableMessage;
         }
         if (Build.VERSION.SDK_INT < 21) {
             return "מתקין החבילות הזמין כאן דורש Android 5+ (API 21); "
-                    + "הפורק עצמו דורש Android 11+ (minSdk 30).";
+                    + target.displayName + " דורש " + target.minSdkLabel + ".";
         }
-        return installWithSession(activity);
+        if (Build.VERSION.SDK_INT < target.minSdk) {
+            return target.displayName + " דורש " + target.minSdkLabel
+                    + "; המכשיר מריץ API " + Build.VERSION.SDK_INT + ".";
+        }
+        return installWithSession(activity, target);
     }
 
-    private static String installWithSession(Activity activity) {
+    private static String installWithSession(Activity activity, Target target) {
         PackageInstaller installer;
         try {
             installer = activity.getPackageManager().getPackageInstaller();
@@ -111,7 +170,8 @@ final class ApkInstaller {
         PackageInstaller.Session session = null;
         int sessionId = -1;
         try {
-            long size = assetSize(activity);
+            String sessionName = target.sessionName;
+            long size = assetSize(activity, target.assetName);
             PackageInstaller.SessionParams params =
                     new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
             if (size >= 0) {
@@ -120,9 +180,9 @@ final class ApkInstaller {
             sessionId = installer.createSession(params);
             session = installer.openSession(sessionId);
 
-            InputStream input = activity.getAssets().open(ASSET_NAME);
+            InputStream input = activity.getAssets().open(target.assetName);
             try {
-                OutputStream output = session.openWrite(SESSION_NAME, 0, size);
+                OutputStream output = session.openWrite(sessionName, 0, size);
                 try {
                     byte[] buffer = new byte[8192];
                     int read;
@@ -145,13 +205,16 @@ final class ApkInstaller {
                 // app-private broadcast PendingIntent.
                 flags |= PendingIntent.FLAG_MUTABLE;
             }
-            PendingIntent pending = PendingIntent.getBroadcast(activity, 0, result, flags);
+            setPending(activity, target.displayName, target.packageName);
+            PendingIntent pending = PendingIntent.getBroadcast(
+                    activity, target.requestCode, result, flags);
             session.commit(pending.getIntentSender());
             session.close();
             session = null;
             sessionId = -1;
             return null;
         } catch (Exception exc) {
+            clearPending(activity);
             if (session != null) {
                 try {
                     session.close();
@@ -171,10 +234,10 @@ final class ApkInstaller {
         }
     }
 
-    private static long assetSize(Activity activity) {
+    private static long assetSize(Activity activity, String assetName) {
         AssetFileDescriptor descriptor = null;
         try {
-            descriptor = activity.getAssets().openFd(ASSET_NAME);
+            descriptor = activity.getAssets().openFd(assetName);
             return descriptor.getLength();
         } catch (Exception exc) {
             return -1L;
@@ -189,11 +252,40 @@ final class ApkInstaller {
         }
     }
 
+    private static void setPending(Context context, String displayName, String packageName) {
+        SharedPreferences preferences =
+                context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        preferences.edit()
+                .putString(KEY_PENDING_NAME, displayName)
+                .putString(KEY_PENDING_PACKAGE, packageName)
+                .apply();
+    }
+
+    private static void clearPending(Context context) {
+        SharedPreferences preferences =
+                context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        preferences.edit()
+                .remove(KEY_PENDING_NAME)
+                .remove(KEY_PENDING_PACKAGE)
+                .apply();
+    }
+
     static void recordResult(Context context, int status, String systemMessage) {
+        SharedPreferences preferences =
+                context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        String name = preferences.getString(KEY_PENDING_NAME, null);
+        String packageName = preferences.getString(KEY_PENDING_PACKAGE, null);
+        preferences.edit()
+                .remove(KEY_PENDING_NAME)
+                .remove(KEY_PENDING_PACKAGE)
+                .apply();
+        String label = name == null || name.trim().isEmpty() ? "ה-APK המצורף" : name;
+        String packageSuffix = packageName == null || packageName.trim().isEmpty()
+                ? "" : " (" + packageName + ")";
         String text;
         if (status == PackageInstaller.STATUS_SUCCESS) {
-            text = "ה-APK המצורף הותקן: GhostLock Android 11 fork ("
-                    + GhostLock.FORK_PACKAGE + "). הוא לא הופעל אוטומטית.";
+            text = "ה-APK המצורף הותקן: " + label + packageSuffix
+                    + ". הוא לא הופעל אוטומטית.";
         } else if (status == PackageInstaller.STATUS_FAILURE_ABORTED) {
             text = "ההתקנה בוטלה או נדחתה במסך המערכת; ה-APK המצורף לא הותקן.";
         } else if (status == PackageInstaller.STATUS_FAILURE_CONFLICT) {
@@ -209,8 +301,6 @@ final class ApkInstaller {
                 && systemMessage != null && !systemMessage.trim().isEmpty()) {
             text += " הודעת המערכת: " + systemMessage.trim();
         }
-        SharedPreferences preferences =
-                context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         preferences.edit().putString(KEY_RESULT, text).apply();
     }
 

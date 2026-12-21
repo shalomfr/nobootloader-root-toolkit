@@ -41,8 +41,10 @@ import java.util.Locale;
  * compatible Unisoc devices — both only when the user presses a button.
  * GhostLock is not a portable payload: its section performs read-only
  * build/kernel triage, can open the canonical upstream app when installed, and
- * can hand an opt-in bundled community Android 11 fork APK to Android's package
- * installer after explicit user confirmation. It never runs the exploit itself.
+ * can hand opt-in bundled APKs (the community Android 11 fork and the BakaSU
+ * KernelSU-family manager) to Android's package installer after explicit user
+ * confirmation. It never runs the exploit itself, and installing the manager
+ * alone grants no root.
  */
 public final class MainActivity extends Activity {
 
@@ -53,6 +55,9 @@ public final class MainActivity extends Activity {
     private static final String REPO_URL =
             "https://github.com/unisocsu/nobootloader-root-toolkit";
     private static final String[] QUICK_COMMANDS = {"id", "getprop", "uname -r"};
+    private static final int RETRY_NONE = 0;
+    private static final int RETRY_FORK = 1;
+    private static final int RETRY_KERNELSU = 2;
 
     private String reportJson = "{}";
     private String finderUrl = FINDER_BASE;
@@ -84,8 +89,10 @@ public final class MainActivity extends Activity {
     private Button ghostLockOpenButton;
     private Button ghostLockForkInstallButton;
     private Button ghostLockForkOpenButton;
+    private Button ghostLockKernelSuInstallButton;
+    private Button ghostLockKernelSuOpenButton;
     private boolean ghostLockBusy;
-    private boolean ghostLockRetryInstall;
+    private int ghostLockRetryInstall = RETRY_NONE;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -139,7 +146,8 @@ public final class MainActivity extends Activity {
         catalogHint.setText("הקטלוג תיאורי בלבד ואינו מכיל קוד ניצול או בינאריים. "
                 + "הסעיפים MTK-SU ו-Unisoc-SU שלמעלה מורידים את הרכיבים המוצמדים "
                 + "מהמקור רק כשאתם מבקשים, ו-build אופציונלי של GhostLock נושא APK של "
-                + "פורק Android 11 לא מאומת. את כל כלי אחר אשרו ב-Finder לפני הרצה.");
+                + "פורק Android 11 לא מאומת ו-APK של מנהל BakaSU (משפחת KernelSU; "
+                + "התקנת המנהל לבדה אינה מעניקה root). את כל כלי אחר אשרו ב-Finder לפני הרצה.");
         catalogHint.setTextSize(13);
         catalogHint.setPadding(0, 0, 0, pad / 2);
         layout.addView(catalogHint);
@@ -821,8 +829,9 @@ public final class MainActivity extends Activity {
         TextView hint = new TextView(this);
         hint.setText("בדיקת התאמה בקריאה בלבד, פתיחת LSPrivilege רשמי מותקן (Android 12+), "
                 + "ואפשרות להתקין APK מצורף של פורק קהילתי Android 11 (לא מאומת, arm64-v8a, "
-                + "ללא פרופיל Exynos/Android 11). אין כפתור הרצת ניצול ואין הרצה אוטומטית: "
-                + "פורט/offsets שגויים עלולים לגרום ל-kernel panic או bootloop.");
+                + "ללא פרופיל Exynos/Android 11) ו-APK של מנהל BakaSU (משפחת KernelSU; "
+                + "התקנת המנהל לבדה אינה מעניקה root). אין כפתור הרצת ניצול ואין הרצה "
+                + "אוטומטית: פורט/offsets שגויים עלולים לגרום ל-kernel panic או bootloop.");
         hint.setTextSize(13);
         layout.addView(hint);
 
@@ -853,6 +862,14 @@ public final class MainActivity extends Activity {
                 v -> openGhostLockFork());
         layout.addView(row2);
 
+        LinearLayout row2b = new LinearLayout(this);
+        row2b.setOrientation(LinearLayout.HORIZONTAL);
+        ghostLockKernelSuInstallButton = addDialogButton(row2b, "התקנת BakaSU",
+                v -> installKernelSuManager());
+        ghostLockKernelSuOpenButton = addDialogButton(row2b, "פתיחת BakaSU",
+                v -> openKernelSuManager());
+        layout.addView(row2b);
+
         LinearLayout row3 = new LinearLayout(this);
         row3.setOrientation(LinearLayout.HORIZONTAL);
         addDialogButton(row3, "מדריך הרצה", v -> showGhostLockGuide());
@@ -880,14 +897,20 @@ public final class MainActivity extends Activity {
         }
         boolean upstream = isInstalled(GhostLock.APP_PACKAGE);
         boolean forkInstalled = isInstalled(GhostLock.FORK_PACKAGE);
-        boolean forkBundled = ApkInstaller.isBundled(this);
+        boolean forkBundled = ApkInstaller.isBundled(this, GhostLock.FORK_ASSET_NAME);
+        boolean managerInstalled = KernelSuManager.isInstalled(this);
+        boolean managerBundled = ApkInstaller.isBundled(this, KernelSuManager.ASSET_NAME);
         ghostLockSource.setText("מנוע GhostLock: בדיקת התאמה בקריאה בלבד · LSPrivilege ("
                 + ltr(GhostLock.APP_PACKAGE) + "): "
                 + (upstream ? "מותקן" : "לא מותקן")
                 + " · פורק Android 11 (" + ltr(GhostLock.FORK_PACKAGE) + "): "
                 + (forkInstalled ? "מותקן" : "לא מותקן")
                 + " · " + (forkBundled ? "APK הפורק מצורף ל-build" : "APK הפורק אינו מצורף")
-                + " (לא מאומת; התקנה רק בלחיצה ובאישור אנדרואיד, ללא הרצה אוטומטית)");
+                + " (לא מאומת; התקנה רק בלחיצה ובאישור אנדרואיד, ללא הרצה אוטומטית)"
+                + " · BakaSU (" + ltr(KernelSuManager.PACKAGE) + "): "
+                + (managerInstalled ? "מותקן" : "לא מותקן")
+                + " · " + (managerBundled ? "APK BakaSU מצורף ל-build"
+                        : "APK BakaSU אינו מצורף"));
     }
 
     private void setGhostLockBusy(final boolean busy) {
@@ -903,6 +926,12 @@ public final class MainActivity extends Activity {
         }
         if (ghostLockForkOpenButton != null) {
             ghostLockForkOpenButton.setEnabled(!busy);
+        }
+        if (ghostLockKernelSuInstallButton != null) {
+            ghostLockKernelSuInstallButton.setEnabled(!busy);
+        }
+        if (ghostLockKernelSuOpenButton != null) {
+            ghostLockKernelSuOpenButton.setEnabled(!busy);
         }
     }
 
@@ -963,7 +992,7 @@ public final class MainActivity extends Activity {
         if (ghostLockBusy) {
             return;
         }
-        if (!ApkInstaller.isBundled(this)) {
+        if (!ApkInstaller.isBundled(this, GhostLock.FORK_ASSET_NAME)) {
             new AlertDialog.Builder(this)
                     .setTitle("APK הפורק אינו מצורף")
                     .setMessage("ה-build הזה אינו כולל את APK של פורק GhostLock Android 11. "
@@ -997,7 +1026,7 @@ public final class MainActivity extends Activity {
             return;
         }
         if (!ApkInstaller.canInstall(this)) {
-            ghostLockRetryInstall = true;
+            ghostLockRetryInstall = RETRY_FORK;
             new AlertDialog.Builder(this)
                     .setTitle("נדרש אישור להתקנת APK")
                     .setMessage("כדי להתקין את ה-APK המצורף, אנדרואיד דורשת לאשר לאפליקציה הזו "
@@ -1008,7 +1037,7 @@ public final class MainActivity extends Activity {
                         ghostLockStatus.setText("פותח את הגדרות התקנת אפליקציות לא מוכרות...");
                         ApkInstaller.openInstallPermissionSettings(this);
                     })
-                    .setNegativeButton("ביטול", (dialog, which) -> ghostLockRetryInstall = false)
+                    .setNegativeButton("ביטול", (dialog, which) -> ghostLockRetryInstall = RETRY_NONE)
                     .show();
             return;
         }
@@ -1047,7 +1076,7 @@ public final class MainActivity extends Activity {
         String message = "פורק GhostLock Android 11 (" + ltr(GhostLock.FORK_PACKAGE)
                 + ") אינו מותקן. זהו פורק קהילתי לא מאומת; הוא אינו מופעל אוטומטית "
                 + "ואין להריץ בו פרופיל שאינו תואם ל-build המדויק.";
-        if (ApkInstaller.isBundled(this)) {
+        if (ApkInstaller.isBundled(this, GhostLock.FORK_ASSET_NAME)) {
             new AlertDialog.Builder(this)
                     .setTitle("הפורק לא מותקן")
                     .setMessage(message
@@ -1068,15 +1097,130 @@ public final class MainActivity extends Activity {
         }
     }
 
+    private void installKernelSuManager() {
+        if (ghostLockBusy) {
+            return;
+        }
+        if (!ApkInstaller.isBundled(this, KernelSuManager.ASSET_NAME)) {
+            new AlertDialog.Builder(this)
+                    .setTitle("APK של BakaSU אינו מצורף")
+                    .setMessage("ה-build הזה אינו כולל את APK של BakaSU "
+                            + KernelSuManager.VERSION_NAME + " (מנהל ממשפחת KernelSU). "
+                            + "אפשר לבנות עם -PbundleKernelSuManager=true או לפתוח את "
+                            + "דף המהדורה של BakaSU. התקנת המנהל לבדה אינה מעניקה root.")
+                    .setPositiveButton("דף BakaSU",
+                            (dialog, which) -> openUrl(KernelSuManager.RELEASE_URL))
+                    .setNeutralButton("מאגר המקור",
+                            (dialog, which) -> openUrl(KernelSuManager.REPO_URL))
+                    .setNegativeButton("סגירה", null)
+                    .show();
+            return;
+        }
+        if (Build.VERSION.SDK_INT < KernelSuManager.MIN_SDK) {
+            ghostLockStatus.setText("BakaSU דורש Android 8.0+ (minSdk "
+                    + KernelSuManager.MIN_SDK + "); המכשיר מריץ API "
+                    + Build.VERSION.SDK_INT + ".");
+            return;
+        }
+        new AlertDialog.Builder(this)
+                .setTitle("התקנת BakaSU (מנהל KernelSU)")
+                .setMessage(KernelSuManager.installWarning())
+                .setPositiveButton("המשך להתקנה",
+                        (dialog, which) -> continueKernelSuManagerInstall())
+                .setNegativeButton("ביטול", null)
+                .show();
+    }
+
+    private void continueKernelSuManagerInstall() {
+        if (ghostLockBusy) {
+            return;
+        }
+        if (!ApkInstaller.canInstall(this)) {
+            ghostLockRetryInstall = RETRY_KERNELSU;
+            new AlertDialog.Builder(this)
+                    .setTitle("נדרש אישור להתקנת APK")
+                    .setMessage("כדי להתקין את ה-APK של BakaSU, אנדרואיד דורשת לאשר לאפליקציה "
+                            + "הזו \"התקנת אפליקציות לא מוכרות\". ייפתח מסך ההגדרות; אחרי "
+                            + "האישור נחזור לכאן וההעברה למתקין תתחיל אוטומטית (עדיין "
+                            + "תידרשו לאשר במסך המערכת).")
+                    .setPositiveButton("פתיחת ההגדרות", (dialog, which) -> {
+                        ghostLockStatus.setText("פותח את הגדרות התקנת אפליקציות לא מוכרות...");
+                        ApkInstaller.openInstallPermissionSettings(this);
+                    })
+                    .setNegativeButton("ביטול", (dialog, which) -> ghostLockRetryInstall = RETRY_NONE)
+                    .show();
+            return;
+        }
+        startKernelSuManagerInstall();
+    }
+
+    private void startKernelSuManagerInstall() {
+        if (ghostLockBusy) {
+            return;
+        }
+        setGhostLockBusy(true);
+        ghostLockStatus.setText("מעביר את ה-APK של BakaSU למתקין של אנדרואיד...");
+        new Thread(() -> {
+            final String error = ApkInstaller.installBundledKernelSuManager(this);
+            runOnUiThread(() -> {
+                setGhostLockBusy(false);
+                if (error != null) {
+                    if (ghostLockStatus != null) {
+                        ghostLockStatus.setText(error);
+                    }
+                    Toast.makeText(this, error, Toast.LENGTH_LONG).show();
+                } else if (ghostLockStatus != null) {
+                    ghostLockStatus.setText("ה-APK של BakaSU הועבר למתקין של אנדרואיד. "
+                            + "אשרו את ההתקנה במסך המערכת.");
+                }
+                refreshGhostLockSource();
+            });
+        }).start();
+    }
+
+    private void openKernelSuManager() {
+        if (KernelSuManager.isInstalled(this)) {
+            openPackage(KernelSuManager.PACKAGE);
+            return;
+        }
+        String message = "BakaSU (" + ltr(KernelSuManager.PACKAGE) + ") אינו מותקן. זהו "
+                + "מנהל ממשפחת KernelSU שפורק GhostLock יכול להשתמש ב-libksud.so שלו; "
+                + "התקנתו לבדה אינה מעניקה root ואינה מבטיחה תאימות למכשיר.";
+        if (ApkInstaller.isBundled(this, KernelSuManager.ASSET_NAME)) {
+            new AlertDialog.Builder(this)
+                    .setTitle("BakaSU לא מותקן")
+                    .setMessage(message
+                            + "\n\nאפשר להתחיל בהתקנת ה-APK המצורף (נדרש אישור במסך המערכת).")
+                    .setPositiveButton("התקנת BakaSU",
+                            (dialog, which) -> installKernelSuManager())
+                    .setNegativeButton("סגירה", null)
+                    .show();
+        } else {
+            new AlertDialog.Builder(this)
+                    .setTitle("BakaSU לא מותקן")
+                    .setMessage(message
+                            + "\n\nה-APK אינו מצורף ל-build הזה; אפשר לפתוח את דף המהדורה.")
+                    .setPositiveButton("דף BakaSU",
+                            (dialog, which) -> openUrl(KernelSuManager.RELEASE_URL))
+                    .setNegativeButton("סגירה", null)
+                    .show();
+        }
+    }
+
     @Override
     protected void onResume() {
         super.onResume();
-        if (ghostLockRetryInstall) {
-            ghostLockRetryInstall = false;
+        if (ghostLockRetryInstall != RETRY_NONE) {
+            int retry = ghostLockRetryInstall;
+            ghostLockRetryInstall = RETRY_NONE;
             if (ApkInstaller.canInstall(this)) {
-                // The full fork warning was already accepted before Settings
-                // opened, so continue with the hand-off to the system installer.
-                startGhostLockForkInstall();
+                // The full warning was already accepted before Settings opened,
+                // so continue with the hand-off to the system installer.
+                if (retry == RETRY_FORK) {
+                    startGhostLockForkInstall();
+                } else if (retry == RETRY_KERNELSU) {
+                    startKernelSuManagerInstall();
+                }
             } else if (ghostLockStatus != null) {
                 ghostLockStatus.setText("ההתקנה לא החלה: עדיין לא אושרה התקנת אפליקציות "
                         + "לא מוכרות עבור האפליקציה.");
@@ -1230,8 +1374,8 @@ public final class MainActivity extends Activity {
                 + "מפעיל את ה-reverse shell של EngineerMode ואת לקוח ה-root של "
                 + "cmd_services במכשירי Unisoc תואמים — שניהם רק בלחיצת כפתור. "
                 + "סעיף GhostLock הוא בדיקת התאמה בקריאה בלבד, פתיחת LSPrivilege מותקנת, "
-                + "ואפשרות להעביר APK מצורף של פורק קהילתי לא מאומת למתקין אנדרואיד "
-                + "לאחר אישור המשתמש; הוא אינו מריץ ניצול.");
+                + "ואפשרות להעביר APK מצורף של פורק קהילתי לא מאומת או של מנהל BakaSU "
+                + "למתקין אנדרואיד לאחר אישור המשתמש; הוא אינו מריץ ניצול.");
         return text.toString();
     }
 
@@ -1377,7 +1521,8 @@ public final class MainActivity extends Activity {
                 + "Unisoc/Spreadtrum עד Android 13 (דרך EngineerMode ו-cmd_services). "
                 + "סעיף GhostLock (CVE-2026-43499) הוא בדיקת התאמה בקריאה בלבד ופתיחת "
                 + "אפליקציית LSPrivilege הרשמית אם היא מותקנת; אין בו קוד ניצול ואין פורט "
-                + "Exynos מאומת ל-Android 11.\n\n");
+                + "Exynos מאומת ל-Android 11. build אופציונלי יכול לכלול גם את מנהל BakaSU "
+                + "(משפחת KernelSU); התקנת המנהל לבדה אינה מעניקה root.\n\n");
         text.append("למי זה מיועד: למחקר אבטחה, לימוד ובדיקה על מכשירים בבעלותכם בלבד. "
                 + "אין להשתמש בכלי על מכשיר שאינו שלכם. root במסלולים אלה זמני, אינו "
                 + "מותקן כמנהל SU ואינו שורד reboot.\n\n");

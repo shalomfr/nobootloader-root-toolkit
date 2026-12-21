@@ -106,6 +106,54 @@ val fetchGhostLockFork = tasks.register("fetchGhostLockFork") {
     }
 }
 
+// BakaSU (formerly ReSukiSU) is a KernelSU-family manager that the community
+// GhostLock fork uses as a source of ksud. It is never committed. Building
+// with -PbundleKernelSuManager=true downloads the pinned arm64-v8a release
+// APK, verifies its SHA-256 and stages it as an asset. The app only hands it
+// to Android's package installer after explicit user confirmation; it does
+// not grant root by itself.
+val kernelSuManagerApkUrl =
+    "https://github.com/Baka-SU/BakaSU/releases/download/v1.0.0/BakaSU_v1.0.0_35341-arm64-v8a-release.apk"
+val kernelSuManagerApkSha256 =
+    "5c6bcda2f965bdefbdbb80ed4e9ebe0999c8619985beef4aee1c37bc4932a8da"
+val bundleKernelSuManager =
+    (findProperty("bundleKernelSuManager") as String?)?.toBoolean() ?: false
+val kernelSuManagerAssets = layout.buildDirectory.dir("generated/kernelSuManagerAssets")
+
+val fetchKernelSuManager = tasks.register("fetchKernelSuManager") {
+    description = "Downloads and verifies the pinned BakaSU KernelSU-family manager APK for opt-in packaging."
+    val output = kernelSuManagerAssets
+    outputs.dir(output)
+    doLast {
+        val target: File = output.get().asFile
+        target.deleteRecursively()
+        target.mkdirs()
+
+        val apk = File(temporaryDir, "kernelsu-manager.apk")
+        URI(kernelSuManagerApkUrl).toURL().openStream().use { input ->
+            apk.outputStream().use { sink -> input.copyTo(sink) }
+        }
+
+        val digest = MessageDigest.getInstance("SHA-256")
+        apk.inputStream().use { stream ->
+            val buffer = ByteArray(8192)
+            while (true) {
+                val read = stream.read(buffer)
+                if (read <= 0) break
+                digest.update(buffer, 0, read)
+            }
+        }
+        val actual = digest.digest().joinToString("") { "%02x".format(it.toInt() and 0xFF) }
+        if (!actual.equals(kernelSuManagerApkSha256, ignoreCase = true)) {
+            throw GradleException(
+                "BakaSU manager APK checksum mismatch: expected $kernelSuManagerApkSha256, got $actual"
+            )
+        }
+
+        apk.copyTo(File(target, "kernelsu-manager.apk"), overwrite = true)
+    }
+}
+
 android {
     namespace = "org.nobootloader.roottoolkit"
     compileSdk = 35
@@ -114,8 +162,8 @@ android {
         applicationId = "org.nobootloader.roottoolkit"
         minSdk = 17
         targetSdk = 35
-        versionCode = 7
-        versionName = "0.7.0"
+        versionCode = 8
+        versionName = "0.8.0"
     }
 
     compileOptions {
@@ -135,6 +183,9 @@ android {
     if (bundleGhostLockFork) {
         sourceSets.getByName("main").assets.srcDir(ghostLockForkAssets)
     }
+    if (bundleKernelSuManager) {
+        sourceSets.getByName("main").assets.srcDir(kernelSuManagerAssets)
+    }
 }
 
 tasks.matching { it.name == "preBuild" }.configureEach {
@@ -143,5 +194,8 @@ tasks.matching { it.name == "preBuild" }.configureEach {
     }
     if (bundleGhostLockFork) {
         dependsOn(fetchGhostLockFork)
+    }
+    if (bundleKernelSuManager) {
+        dependsOn(fetchKernelSuManager)
     }
 }

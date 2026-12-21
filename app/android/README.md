@@ -3,7 +3,7 @@
 A companion for on-device, user-authorized diagnostics and for browsing the
 repository's documented tool catalog from the phone itself.
 
-## Scope (v0.7)
+## Scope (v0.8)
 
 - Display device/build information: manufacturer, model, codename, Android,
   SDK, security patch, SoC (API 31+), kernel, ABI, build ID.
@@ -15,8 +15,9 @@ repository's documented tool catalog from the phone itself.
   reboot persistence, and links to the upstream project and this repo's doc.
 - Open an installed tool from the catalog by verified package name (currently
   just `com.littlecodesauce.oplusroot` for Oplus Multi Root). The only other
-  package the app can open is the separately disclosed GhostLock fork
-  (`com.ghostlock.app`); it is never launched automatically.
+  packages the app can open are the separately disclosed GhostLock fork
+  (`com.ghostlock.app`) and the BakaSU KernelSU-family manager
+  (`com.resukisu.resukisu`); neither is ever launched automatically.
 - Detect an already installed root manager (Magisk, KernelSU, APatch, `su`).
 - Run **mtk-su** on compatible MediaTek devices to obtain temporary root, and
   run user-entered commands in that root shell (see below).
@@ -28,10 +29,12 @@ repository's documented tool catalog from the phone itself.
   releases, Exynos signal, `CONFIG_FUTEX_PI` when `/proc/config.gz` is
   readable, ABI/root/app status) and open the canonical installed
   GhostLock/LSPrivilege app. An opt-in build additionally bundles a
-  checksum-pinned, unverified community Android 11 fork APK that can be handed
-  to Android's package installer after explicit warnings and OS confirmation.
-  The default build bundles no GhostLock payload and nothing runs an exploit
-  automatically (see below).
+  checksum-pinned, unverified community Android 11 fork APK and the
+  checksum-pinned BakaSU KernelSU-family manager APK, each of which can be
+  handed to Android's package installer after explicit warnings and OS
+  confirmation. The default build bundles no GhostLock payload and nothing runs
+  an exploit automatically; installing the manager alone grants no root (see
+  below).
 - Clearly report unavailable permissions instead of attempting hidden privilege
   escalation.
 
@@ -198,9 +201,11 @@ reports:
   reported as unknown (`/proc/config.gz` absent, blocked or without the
   option);
 - `/dev/ashmem` presence (informational only), an existing root manager,
-  whether the canonical `org.lsposed.lsprivilege` app and the fork
-  `com.ghostlock.app` are installed, and whether this build contains the
-  fork APK asset.
+  whether the canonical `org.lsposed.lsprivilege` app, the fork
+  `com.ghostlock.app` and the BakaSU manager `com.resukisu.resukisu` are
+  installed, and whether this build contains the fork or BakaSU APK asset.
+  When BakaSU is installed the output notes that the manager alone grants no
+  root.
 
 The check never proves device support. The output explicitly says when the
 exact port is missing and that a payload from another device must not be used.
@@ -235,6 +240,18 @@ Other controls:
   installed. Otherwise it explains that the fork is unverified and offers to
   install the bundled APK (or open the release page when it is not bundled).
   This package is also in the manifest's `<queries>` block.
+- **התקנת BakaSU** installs the opt-in bundled BakaSU manager APK
+  (`com.resukisu.resukisu`, `arm64-v8a`, `minSdk 26`/Android 8.0+). If the
+  build does not contain the asset, the button says so and offers the BakaSU
+  release page and repository. Otherwise it checks the Android version, shows
+  a warning naming the source, release/commit, package, SHA-256, license,
+  signature, KMI limits and the fact that the manager provides `ksud` but grants
+  no root, and after **המשך להתקנה** uses the same unknown-sources permission
+  retry and `PackageInstaller` hand-off as the fork (no silent install, no
+  automatic launch). **פתיחת BakaSU** opens `com.resukisu.resukisu` only when it
+  is already installed; otherwise it explains the manager's role and offers to
+  install the bundled APK or open the release page. The package is declared in
+  the manifest's `<queries>` block.
 - **מדריך הרצה** shows the steps and limits in-app. **העתקת פקודות ADB** copies
   read-only diagnostics:
   `uname -r`, `getprop ro.build.version.security_patch`,
@@ -247,21 +264,24 @@ Other controls:
   buttons, and the relevant buttons are disabled while triage or APK staging
   runs.
 
-### Opt-in bundled fork APK
+### Opt-in bundled fork and BakaSU manager APKs
 
 The default debug APK and the `-PbundleMtkSu=true` offline APK contain **no
-GhostLock APK or other GhostLock payload**. A separate opt-in build fetches and
-stages the community fork:
+GhostLock APK, BakaSU APK or other GhostLock payload**. A separate opt-in build
+fetches and stages the community fork and/or the BakaSU manager:
 
 ```bash
 gradle assembleDebug -PbundleGhostLockFork=true
+gradle assembleDebug -PbundleKernelSuManager=true
+gradle assembleDebug -PbundleGhostLockFork=true -PbundleKernelSuManager=true
 ```
 
-The Gradle task `fetchGhostLockFork` downloads that pinned release, verifies
+The Gradle task `fetchGhostLockFork` downloads the pinned fork release, verifies
 its SHA-256, and writes it to the generated asset directory (never to
-`src/main`, never to git). CI publishes this build as
-`root-toolkit-companion-debug-ghostlock-fork` and re-checks the asset hash
-inside the APK.
+`src/main`, never to git). `fetchKernelSuManager` does the same for the pinned
+BakaSU release as asset `kernelsu-manager.apk`. CI builds the combined variant
+as `root-toolkit-companion-debug-ghostlock-fork` and re-checks both asset
+hashes inside the APK.
 
 | Field | Value |
 |---|---|
@@ -272,6 +292,44 @@ inside the APK.
 | Package / version | `com.ghostlock.app` / versionName `1.2`, versionCode `1` |
 | APK metadata | `minSdk = 30` (Android 11+), `targetSdk = 37`, `arm64-v8a` only |
 | Signature | v3-only, self-signed (`CN=GhostLock`); not our signature |
+
+#### BakaSU (KernelSU-family manager)
+
+| Field | Value |
+|---|---|
+| Source | `https://github.com/Baka-SU/BakaSU` (GPL-3.0; formerly ReSukiSU) |
+| Release / commit | `v1.0.0` (published 2026-12-19) / `5a0e8dd6cbfe62690d8060a3c3e98d35fe686eac` |
+| Asset | `BakaSU_v1.0.0_35341-arm64-v8a-release.apk` (staged as asset `kernelsu-manager.apk`) |
+| SHA-256 | `5c6bcda2f965bdefbdbb80ed4e9ebe0999c8619985beef4aee1c37bc4932a8da` |
+| Package / version | `com.resukisu.resukisu` / versionName `v1.0.0`, versionCode `35341` |
+| APK metadata | `minSdk = 26` (Android 8.0+), `targetSdk = 37`, `arm64-v8a` only, `extractNativeLibs=true` |
+| Signature | v2, certificate `CN=ReSukiSU`; not our signature |
+
+Why BakaSU: the official KernelSU manager (`tiann/KernelSU` release `v3.3.2`,
+package `me.weishu.kernelsu`) declares `minSdk = 31` (Android 12+) and therefore
+cannot be installed on Android 11. BakaSU `v1.0.0` publishes an `arm64-v8a` APK
+with `minSdk = 26`, and its package is one the community GhostLock fork already
+looks for: `prepareKsud` checks `com.resukisu.resukisu` and copies its
+`libksud.so` to `ksud`, and the fork root script also searches `/data/app` for
+`com.resukisu.resukisu*/lib/arm64/libksud.so` before running
+`ksud late-load --kmi "$KMI" --allow-shell`. The fork still needs its own
+successful exploit and a matching profile/KMI.
+
+BakaSU is a manager app only: התקנת BakaSU לבדה אינה מעניקה root. Installing it
+does **not** grant root, does not install a driver or `kernelsu.ko`, and does
+not load KernelSU by itself. Its upstream manifest also requests broad
+permissions beyond handing `ksud` to the fork: `INTERNET`,
+`ACCESS_NETWORK_STATE`, `REQUEST_INSTALL_PACKAGES`, `RECEIVE_BOOT_COMPLETED`,
+notifications, location (capped at API 32), Bluetooth/nearby Wi-Fi
+(`NEARBY_WIFI_DEVICES`, `BLUETOOTH_CONNECT`), and companion background-service
+permissions. Those belong to BakaSU's APK, not to this companion. Strings
+inside its `libksud.so` reference late-load KMIs `android12-5.10`,
+`android13-5.10`, `android13-5.15`, `android14-5.15`, `android14-6.1`,
+`android15-6.6`, `android16-6.12` and `android17-6.18`; no `android11-5.4`
+KMI or 4.14/4.19 KMI was found. The fork's built-in profiles cover kernels
+5.15, 6.1, 6.6 and 6.12 (Android 13–16) with no Exynos, Samsung/Galaxy or
+Android 11 profile. Bundling BakaSU therefore does not make the fork work on
+an Android 11 Exynos tablet.
 
 Limits worth knowing:
 
@@ -304,7 +362,8 @@ Limits worth knowing:
   [`docs/cve-2026-43499-ghostlock.md`](../../docs/cve-2026-43499-ghostlock.md).
 - Installing or updating the fork requires its own self-signed certificate to
   match any existing `com.ghostlock.app` install; a signature conflict is
-  reported as an installation failure.
+  reported as an installation failure. The same applies to BakaSU
+  (`com.resukisu.resukisu`, signed by `CN=ReSukiSU`).
 - Newer Samsung devices need a port matched to their own build; existing
   community ports (e.g. Galaxy A17, A55, S26, Z Fold6) do not transfer between
   kernels/builds.
@@ -338,14 +397,15 @@ installation — no wrapper is committed:
 
 ```bash
 cd app/android
-gradle assembleDebug                                    # default: no GhostLock APK
+gradle assembleDebug                                    # default: no GhostLock/BakaSU APK
 gradle assembleDebug -PbundleMtkSu=true                 # offline APK with bundled mtk-su
 gradle assembleDebug -PbundleGhostLockFork=true         # opt-in unverified GhostLock fork APK
-gradle assembleDebug -PbundleMtkSu=true -PbundleGhostLockFork=true  # both
+gradle assembleDebug -PbundleKernelSuManager=true       # opt-in BakaSU manager APK
+gradle assembleDebug -PbundleGhostLockFork=true -PbundleKernelSuManager=true  # both
 ```
 
-Both opt-in Gradle tasks download their pinned artifact, verify its SHA-256,
-and stage it only in `build/generated/`; build artifacts and `.apk` files stay
+Each opt-in Gradle task downloads its pinned artifact, verifies its SHA-256,
+and stages it only in `build/generated/`; build artifacts and `.apk` files stay
 untracked. If you use Android Studio with a newer AGP, update the version in
 `build.gradle.kts`; the module has no third-party dependencies.
 
@@ -361,8 +421,10 @@ later are guarded and fall back to an explicit `unknown` instead of crashing:
   Android 12.
 - `PackageInstaller.Session` (API 21), `canRequestPackageInstalls` /
   `REQUEST_INSTALL_PACKAGES` (API 26) and `PendingIntent.FLAG_MUTABLE` (API 31)
-  are guarded; the fork install path itself is only offered on API 30+ because
-  the fork APK declares `minSdk = 30`. Older devices still get read-only triage.
+  are guarded; the fork install path is only offered on API 30+ because the
+  fork APK declares `minSdk = 30`, and the BakaSU install path is only offered
+  on API 26+ because BakaSU declares `minSdk = 26`. Older devices still get
+  read-only triage.
 - The manifest uses `Theme.DeviceDefault.Light.NoActionBar` (API 14), because
   `Theme.Material.*` requires API 21; the catalog uses `"UTF-8"` instead of
   `StandardCharsets` (API 19), and sorting avoids `Integer.compare` (API 19).
@@ -393,8 +455,9 @@ yourself in EngineerMode (Android 13 or older). Root lasts until the process or
 connection ends and disappears on reboot. The GhostLock section never obtains
 root itself: it inspects build/kernel facts, opens an already installed
 canonical upstream app, and in the opt-in build may hand the bundled community
-fork APK to Android's package installer after the user accepts the warning and
-the system confirmation screen. Other documented workflows (the Qualcomm/Mali
+fork APK and/or BakaSU manager APK to Android's package installer after the
+user accepts the warning and the system confirmation screen. Installing BakaSU
+grants no root by itself. Other documented workflows (the Qualcomm/Mali
 drivers, PC-assisted chains) remain catalog entries only.
 
 A catalog entry is not proof of compatibility. Always confirm the exact build

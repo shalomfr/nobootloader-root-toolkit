@@ -267,6 +267,7 @@ class GhostLockFeatureTests(unittest.TestCase):
     def setUpClass(cls):
         cls.activity = (JAVA_DIR / "MainActivity.java").read_text(encoding="utf-8")
         cls.ghost = GHOSTLOCK_JAVA.read_text(encoding="utf-8")
+        cls.manager = (JAVA_DIR / "KernelSuManager.java").read_text(encoding="utf-8")
         cls.installer = (JAVA_DIR / "ApkInstaller.java").read_text(encoding="utf-8")
         cls.receiver = (JAVA_DIR / "ApkInstallReceiver.java").read_text(encoding="utf-8")
         cls.gradle = BUILD_GRADLE.read_text(encoding="utf-8")
@@ -293,20 +294,32 @@ class GhostLockFeatureTests(unittest.TestCase):
             "GhostLock.FORK_REPO_URL",
             "GhostLock.forkWarning()",
             "ApkInstaller.isBundled",
+            "ApkInstaller.isBundled(this, GhostLock.FORK_ASSET_NAME)",
+            "ApkInstaller.isBundled(this, KernelSuManager.ASSET_NAME)",
             "ApkInstaller.canInstall",
             "ApkInstaller.openInstallPermissionSettings",
             "ApkInstaller.installBundledFork",
+            "ApkInstaller.installBundledKernelSuManager",
             "ApkInstaller.takeResult",
             "startGhostLockForkInstall",
             "continueGhostLockForkInstall",
             "installGhostLockFork",
             "openGhostLockFork",
+            "KernelSuManager.installWarning()",
+            "KernelSuManager.PACKAGE",
+            "installKernelSuManager",
+            "continueKernelSuManagerInstall",
+            "startKernelSuManagerInstall",
+            "openKernelSuManager",
             "ghostLockRetryInstall",
+            "RETRY_KERNELSU",
             "onResume",
             "בדיקת התאמה מלאה",
             "פתיחת GhostLock App",
             "התקנת פורק Android 11",
             "פתיחת פורק Android 11",
+            "התקנת BakaSU",
+            "פתיחת BakaSU",
             "מדריך הרצה",
             "העתקת פקודות ADB",
             "חיפוש פורט ב-Finder",
@@ -322,10 +335,12 @@ class GhostLockFeatureTests(unittest.TestCase):
     def test_ghostlock_manifest_declares_upstream_fork_installer_and_receiver(self):
         self.assertIn('<package android:name="org.lsposed.lsprivilege" />', self.manifest)
         self.assertIn('<package android:name="com.ghostlock.app" />', self.manifest)
+        self.assertIn('<package android:name="com.resukisu.resukisu" />', self.manifest)
         self.assertIn("android.permission.REQUEST_INSTALL_PACKAGES", self.manifest)
         self.assertIn('android:name=".ApkInstallReceiver"', self.manifest)
         self.assertIn('static final String APP_PACKAGE = "org.lsposed.lsprivilege";', self.ghost)
         self.assertIn('static final String FORK_PACKAGE = "com.ghostlock.app";', self.ghost)
+        self.assertIn('static final String PACKAGE = "com.resukisu.resukisu";', self.manager)
         self.assertNotIn("dev.busung.s25uroot", self.manifest)
 
     def test_ghostlock_fork_is_opt_in_checksummed_and_never_committed(self):
@@ -355,13 +370,52 @@ class GhostLockFeatureTests(unittest.TestCase):
         staged_apks = list((ANDROID_APP / "src" / "main").rglob("*.apk"))
         self.assertEqual(staged_apks, [])
 
+    def test_bakasu_manager_is_opt_in_checksummed_and_never_committed(self):
+        for token in (
+            "val bundleKernelSuManager =",
+            "?: false",
+            "fetchKernelSuManager",
+            "https://github.com/Baka-SU/BakaSU/releases/download/v1.0.0/"
+            "BakaSU_v1.0.0_35341-arm64-v8a-release.apk",
+            "5c6bcda2f965bdefbdbb80ed4e9ebe0999c8619985beef4aee1c37bc4932a8da",
+            "kernelsu-manager.apk",
+            'sourceSets.getByName("main").assets.srcDir(kernelSuManagerAssets)',
+            "dependsOn(fetchKernelSuManager)",
+        ):
+            with self.subTest(gradle=token):
+                self.assertIn(token, self.gradle)
+        for token in (
+            "-PbundleKernelSuManager=true",
+            "-PbundleGhostLockFork=true -PbundleKernelSuManager=true",
+            "root-toolkit-companion-debug-ghostlock-fork",
+            "assets/kernelsu-manager.apk",
+            "5c6bcda2f965bdefbdbb80ed4e9ebe0999c8619985beef4aee1c37bc4932a8da",
+        ):
+            with self.subTest(workflow=token):
+                self.assertIn(token, self.workflow)
+        for token in (
+            'static final String DISPLAY_NAME = "BakaSU";',
+            'static final String VERSION_NAME = "v1.0.0";',
+            'static final String PACKAGE = "com.resukisu.resukisu";',
+            'static final String ASSET_NAME = "kernelsu-manager.apk";',
+            "https://github.com/Baka-SU/BakaSU",
+            "5c6bcda2f965bdefbdbb80ed4e9ebe0999c8619985beef4aee1c37bc4932a8da",
+            "static final int MIN_SDK = 26;",
+            "arm64-v8a",
+            "GPL-3.0",
+        ):
+            with self.subTest(manager=token):
+                self.assertIn(token, self.manager)
+        self.assertIn("*.apk", (REPO_DIR / ".gitignore").read_text(encoding="utf-8"))
+        self.assertEqual(list((ANDROID_APP / "src" / "main").rglob("*.apk")), [])
+
     def test_apk_installer_uses_system_installer_without_silent_or_auto_run(self):
         for token in (
             "getPackageInstaller()",
             "PackageInstaller.SessionParams.MODE_FULL_INSTALL",
             "installer.createSession(params)",
             "installer.openSession(sessionId)",
-            "session.openWrite(SESSION_NAME, 0, size)",
+            "session.openWrite(sessionName, 0, size)",
             "session.fsync(output)",
             "session.commit(pending.getIntentSender())",
             "PendingIntent.FLAG_MUTABLE",
@@ -369,6 +423,13 @@ class GhostLockFeatureTests(unittest.TestCase):
             "canRequestPackageInstalls()",
             "Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES",
             "new Intent(activity, ApkInstallReceiver.class)",
+            "installBundledFork",
+            "installBundledKernelSuManager",
+            "KernelSuManager.ASSET_NAME",
+            "KEY_PENDING_NAME",
+            "KEY_PENDING_PACKAGE",
+            "setPending(activity, target.displayName, target.packageName)",
+            "target.minSdk",
             "STATUS_SUCCESS",
             "STATUS_FAILURE_ABORTED",
             "STATUS_FAILURE_INCOMPATIBLE",
@@ -433,6 +494,58 @@ class GhostLockFeatureTests(unittest.TestCase):
             "new Thread(() ->",
             "setGhostLockBusy(true)",
             "setGhostLockBusy(false)",
+        ):
+            with self.subTest(activity=token):
+                self.assertIn(token, self.activity)
+
+    def test_bakasu_manager_warning_and_install_flow_are_honest(self):
+        for token in (
+            "com.resukisu.resukisu",
+            "BakaSU",
+            "v1.0.0",
+            "Baka-SU/BakaSU",
+            "5c6bcda2f965bdefbdbb80ed4e9ebe0999c8619985beef4aee1c37bc4932a8da",
+            "GPL-3.0",
+            "arm64-v8a",
+            "minSdk 26",
+            "CN=ReSukiSU",
+            "אינה מעניקה root",
+            "ksud late-load",
+            "android12-5.10",
+            "android17-6.18",
+            "אין בו android11-5.4",
+            "4.14/4.19",
+            "Exynos",
+            "Android 11",
+            "מסך המערכת",
+            "לא תופעל אוטומטית",
+        ):
+            with self.subTest(warning=token):
+                self.assertIn(token, self.manager)
+        for forbidden in (
+            "HttpURLConnection",
+            "java.net",
+            "FileOutputStream",
+            "setExecutable",
+            "DexClassLoader",
+            "Runtime.getRuntime",
+            "PackageInstaller",
+            "getLaunchIntentForPackage",
+            "Shell.run",
+        ):
+            with self.subTest(manager_forbidden=forbidden):
+                self.assertNotIn(forbidden, self.manager)
+        for token in (
+            "KernelSuManager.installWarning()",
+            "continueKernelSuManagerInstall()",
+            "startKernelSuManagerInstall()",
+            "installKernelSuManager()",
+            "openKernelSuManager()",
+            "ApkInstaller.installBundledKernelSuManager(this)",
+            "RETRY_KERNELSU",
+            "startKernelSuManagerInstall();",
+            "KernelSuManager.MIN_SDK",
+            "Build.VERSION.SDK_INT < KernelSuManager.MIN_SDK",
         ):
             with self.subTest(activity=token):
                 self.assertIn(token, self.activity)
@@ -509,6 +622,14 @@ class GhostLockFeatureTests(unittest.TestCase):
             "KernelSU",
             "Android 13–16",
             "never starts the fork",
+            "BakaSU",
+            "com.resukisu.resukisu",
+            "Baka-SU/BakaSU",
+            "5c6bcda2f965bdefbdbb80ed4e9ebe0999c8619985beef4aee1c37bc4932a8da",
+            "-PbundleKernelSuManager=true",
+            "אינה מעניקה root",
+            "android12-5.10",
+            "android17-6.18",
         ):
             with self.subTest(doc=token):
                 self.assertIn(token, self.android_readme)
@@ -527,6 +648,18 @@ class GhostLockFeatureTests(unittest.TestCase):
             "Device Owner",
             "אינה יכולה להתקין APK בשקט",
             "אין פורט Exynos מאומת ל-Android 11",
+            "Baka-SU/BakaSU",
+            "v1.0.0",
+            "5a0e8dd6cbfe62690d8060a3c3e98d35fe686eac",
+            "BakaSU_v1.0.0_35341-arm64-v8a-release.apk",
+            "5c6bcda2f965bdefbdbb80ed4e9ebe0999c8619985beef4aee1c37bc4932a8da",
+            "com.resukisu.resukisu",
+            "minSdk = 26",
+            "-PbundleKernelSuManager=true",
+            "אינה מעניקה root",
+            "ksud late-load",
+            "android12-5.10",
+            "android17-6.18",
         ):
             with self.subTest(doc_file=token):
                 self.assertIn(token, self.doc)
@@ -536,8 +669,11 @@ class GhostLockFeatureTests(unittest.TestCase):
         self.assertIn("org.lsposed.lsprivilege", self.doc)
         self.assertIn("אין פורט Exynos מאומת ל-Android 11", self.root_readme)
         self.assertIn("-PbundleGhostLockFork=true", self.root_readme)
+        self.assertIn("-PbundleKernelSuManager=true", self.root_readme)
+        self.assertIn("BakaSU", self.root_readme)
+        self.assertIn("com.resukisu.resukisu", self.root_readme)
         self.assertIn("אין התקנה שקטה", self.root_readme)
-        self.assertIn("v0.7.0", self.app_readme)
+        self.assertIn("v0.8.0", self.app_readme)
 
     def test_ghostlock_guide_does_not_claim_universal_support(self):
         for token in (
