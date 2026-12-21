@@ -1,16 +1,18 @@
-"""Root Toolkit desktop companion (v0.2).
+"""Root Toolkit desktop companion (v0.3).
 
 Read-only ADB diagnostics for Android devices you own or are authorized to
 service. This build does not unlock, root, flash, or write to any device.
-It collects public build properties, parses the kernel, exports a JSON report,
+It collects public build properties, parses the kernel, discovers boot-related
+partitions and basic security posture (all read-only), exports a JSON report,
 and hands the metadata to the repository's Finder:
 
     https://unisocsu.github.io/nobootloader-root-toolkit/finder.html
 
 Usage:
-    python main.py                 # PySide6 GUI (default)
-    python main.py --cli           # print a JSON report
-    python main.py --cli --finder  # print the matching Finder URL
+    python main.py                      # PySide6 GUI (default)
+    python main.py --cli                # print a JSON report
+    python main.py --cli --deep         # include partitions + security
+    python main.py --cli --finder       # print the matching Finder URL
 """
 from __future__ import annotations
 
@@ -26,9 +28,17 @@ from pathlib import Path
 from urllib.parse import urlencode
 
 APP_NAME = "Root Toolkit"
-VERSION = "0.2.0"
-SCHEMA = 1
+VERSION = "0.3.0"
+SCHEMA = 2
 FINDER_BASE = "https://unisocsu.github.io/nobootloader-root-toolkit/finder.html"
+
+# Boot-related partitions we recognize by name. Presence/size only — contents
+# are never read or written at this stage.
+BOOT_RELATED_PARTITIONS = (
+    "boot", "init_boot", "vendor_boot", "dtbo", "vbmeta", "vbmeta_system",
+    "vbmeta_vendor", "recovery", "super", "metadata", "misc", "persist",
+    "odm", "vendor", "system", "product",
+)
 
 # KMI labels documented in docs/finder-data.js. Used for display only.
 KMI_HINT = {
@@ -155,11 +165,38 @@ def get_properties(serial: str) -> dict[str, str]:
     return parse_getprop(output)
 
 
+def list_block_devices_by_name(serial: str) -> dict[str, str]:
+    """Return {partition_name: symlink_target} from /dev/block/by-name.
+
+    Read-only directory listing; nothing is opened or copied. Missing
+    directory (some vendors hide it, or the shell lacks permission) yields an
+    empty dict instead of raising, so the rest of the report still works.
+    """
+    try:
+        output = run_adb("-s", serial, "shell", "ls", "-l", "/dev/block/by-name/")
+    except RuntimeError:
+        return {}
+    return parse_by_name_listing(output)
+
+
+def get_selinux_state(serial: str) -> str:
+    """Read the current SELinux enforcement mode (`getenforce`), read-only."""
+    try:
+        return run_adb("-s", serial, "shell", "getenforce").strip()
+    except RuntimeError:
+        return ""
+
+
 # --------------------------------------------------------------------------
 # Pure parsing / formatting helpers (unit-tested, no ADB required)
 # --------------------------------------------------------------------------
 _PROP_RE = re.compile(r"^\[(?P<key>[^\]]+)\]:\s*\[(?P<value>.*)\]\s*$")
 _KERNEL_RE = re.compile(r"^(?P<major>\d+)\.(?P<minor>\d+)\.(?P<patch>\d+)(?:-rc(?P<rc>\d+))?")
+# Matches a line from `ls -l /dev/block/by-name/`, e.g.:
+#   lrwxrwxrwx 1 root root 21 2026-01-01 00:00 boot_a -> /dev/block/sda12
+_LS_LINK_RE = re.compile(
+    r"(?P<name>[\w.]+)\s*->\s*(?P<target>/dev/block/\S+)\s*$"
+)
 
 
 def parse_getprop(output: str) -> dict[str, str]:
@@ -218,13 +255,112 @@ def _first(props: dict[str, str], *keys: str) -> str:
     return ""
 
 
+def parse_by_name_listing(output: str) -> dict[str, str]:
+    """Parse `ls -l /dev/block/by-name/` output into {name: target}.
+
+    Only symlink lines are kept; anything else is ignored rather than guessed.
+    """
+    links: dict[str, str] = {}
+    for line in output.splitlines():
+        match = _LS_LINK_RE.search(line.strip())
+        if match:
+            links[match.group("name")] = match.group("target")
+    return links
+
+
+def classify_partitions(links: dict[str, str]) -> dict[str, object]:
+    """Classify a /dev/block/by-name listing without reading any content.
+
+    Recognizes the A/B slot suffix (`_a`/`_b`) and flags names that match
+    documented boot-related partitions (see BOOT_RELATED_PARTITIONS). Unknown
+    names are kept as-is and never dropped.
+    """
+    slots: set[str] = set()
+    base_names: dict[str, list[str]] = {}
+    for name in links:
+        match = re.match(r"^(?P<base>.+)_(?P<slot>[ab])$", name)
+        if match:
+            slots.add(match.group("slot"))
+            base_names.setdefault(match.group("base"), []).append(name)
+        else:
+            base_names.setdefault(name, []).append(name)
+
+    ab_slots = sorted(slots) if len(slots) >= 2 else []
+    boot_related = sorted(
+        base for base in base_names if base in BOOT_RELATED_PARTITIONS
+    )
+    other = sorted(base for base in base_names if base not in BOOT_RELATED_PARTITIONS)
+
+    return {
+        "ab_slots": ab_slots,
+        "count": len(links),
+        "boot_related": boot_related,
+        "other": other,
+        "entries": dict(sorted(links.items())),
+    }
+
+
+def build_intelligence(props: dict[str, str]) -> dict[str, object]:
+    """Derive read-only device characteristics that affect root/recovery paths.
+
+    These are facts read from `getprop` — nothing here executes or recommends
+    an exploit. Missing values stay empty so the UI can show "unknown".
+    """
+    characteristics = _first(props, "ro.build.characteristics")
+    return {
+        "device_class": characteristics,
+        "treble": _first(props, "ro.treble.enabled"),
+        "dynamic_partitions": _first(props, "ro.boot.dynamic_partitions"),
+        "virtual_ab": _first(props, "ro.virtual_ab.enabled"),
+        "current_slot": _first(props, "ro.boot.slot_suffix"),
+        "vbmeta_device_state": _first(props, "ro.boot.vbmeta.device_state"),
+        "boot_hardware": _first(props, "ro.boot.hardware"),
+        "first_api_level": _first(props, "ro.product.first_api_level"),
+        "build_type": _first(props, "ro.build.type"),
+        "build_tags": _first(props, "ro.build.tags"),
+    }
+
+
+def build_security_posture(
+    props: dict[str, str], selinux_state: str
+) -> dict[str, object]:
+    """Summarize documented, read-only security signals.
+
+    This never decides whether a device is "rootable"; it only reports values
+    that are already public (getprop / getenforce) so the Finder/user can make
+    that judgment with full context.
+    """
+    verified_boot_state = _first(props, "ro.boot.verifiedbootstate")
+    flash_locked = _first(props, "ro.boot.flash.locked")
+    vbmeta_digest = _first(props, "ro.boot.vbmeta.digest")
+    avb_version = _first(props, "ro.boot.avb_version")
+    debuggable = _first(props, "ro.debuggable")
+    secure = _first(props, "ro.secure")
+    return {
+        "selinux": selinux_state or "unknown",
+        "verified_boot_state": verified_boot_state,
+        "bootloader_locked": flash_locked,
+        "vbmeta_digest": vbmeta_digest,
+        "avb_version": avb_version,
+        "debuggable": debuggable,
+        "secure": secure,
+    }
+
+
 def build_report(
     serial: str,
     props: dict[str, str],
     kernel_raw: str,
     adb: str = "",
+    partitions: dict[str, object] | None = None,
+    security: dict[str, object] | None = None,
 ) -> dict[str, object]:
-    """Build the diagnostic report from already-collected inputs."""
+    """Build the diagnostic report from already-collected inputs.
+
+    `partitions` and `security` are optional: when omitted, the report stays
+    at the v0.2 shape plus empty placeholders, so older callers keep working.
+    `intelligence` is always derived from properties (schema 2).
+    """
     manufacturer_raw = _first(props, "ro.product.manufacturer", "ro.product.vendor.manufacturer")
     model = _first(props, "ro.product.model", "ro.product.vendor.model")
     codename = _first(props, "ro.product.device", "ro.product.vendor.device")
@@ -269,6 +405,9 @@ def build_report(
             "fingerprint": _first(props, "ro.build.fingerprint"),
         },
         "kernel": kernel,
+        "intelligence": build_intelligence(props),
+        "partitions": partitions or {},
+        "security": security or {},
     }
 
 
@@ -336,13 +475,85 @@ def human_kernel(report: dict[str, object]) -> str:
     return " — ".join(parts)
 
 
+def human_summary(report: dict[str, object]) -> str:
+    """Plain-text summary for the CLI and support reports."""
+    device = report.get("device", {})
+    android = report.get("android", {})
+    partitions = report.get("partitions", {})
+    security = report.get("security", {})
+    intelligence = report.get("intelligence", {})
+    if not isinstance(device, dict):
+        device = {}
+    if not isinstance(android, dict):
+        android = {}
+    if not isinstance(partitions, dict):
+        partitions = {}
+    if not isinstance(security, dict):
+        security = {}
+    if not isinstance(intelligence, dict):
+        intelligence = {}
+
+    def show(value: object) -> str:
+        text = "" if value is None else str(value).strip()
+        return text or "unknown"
+
+    lines = [
+        f"Serial:       {show(report.get('serial'))}",
+        f"Device:       {show(device.get('manufacturer_raw'))} "
+        f"{show(device.get('model'))} ({show(device.get('device'))})",
+        f"Chipset:      {show(device.get('chipset'))}",
+        f"Android:      {show(android.get('release'))} (SDK {show(android.get('sdk'))})",
+        f"Patch:        {show(android.get('security_patch'))}",
+        f"Kernel:       {human_kernel(report)}",
+    ]
+    if intelligence:
+        class_label = show(intelligence.get("device_class"))
+        dyn = show(intelligence.get("dynamic_partitions"))
+        vab = show(intelligence.get("virtual_ab"))
+        slot = show(intelligence.get("current_slot"))
+        lines.append(f"Class:        {class_label}")
+        lines.append(f"Dynamic/VAB:  {dyn} / {vab}   slot: {slot}")
+    if partitions:
+        slots = partitions.get("ab_slots") or []
+        scheme = "/".join(map(str, slots)) if slots else "A-only or unknown"
+        lines.append(f"Partitions:   {show(partitions.get('count'))} entries, slots {scheme}")
+        boot = partitions.get("boot_related") or []
+        lines.append(f"Boot-related: {', '.join(map(str, boot)) if boot else 'none recognized'}")
+    if security:
+        lines.extend(
+            [
+                f"SELinux:      {show(security.get('selinux'))}",
+                f"Verified boot:{' ' + show(security.get('verified_boot_state')) if security.get('verified_boot_state') else ' unknown'}",
+                f"BL locked:    {show(security.get('bootloader_locked'))}",
+            ]
+        )
+    return "\n".join(lines)
+
+
 # --------------------------------------------------------------------------
 # Report collection (uses ADB)
 # --------------------------------------------------------------------------
-def collect_report(serial: str) -> dict[str, object]:
+def collect_report(serial: str, deep: bool = False) -> dict[str, object]:
+    """Collect a report. `deep` adds partition discovery + security posture.
+
+    Deep collection runs only read-only commands: `ls -l /dev/block/by-name/`
+    and `getenforce`. It never opens a partition, runs `dd`, or writes.
+    """
     props = get_properties(serial)
     kernel_raw = run_adb("-s", serial, "shell", "uname", "-r").strip()
-    report = build_report(serial, props, kernel_raw, adb=adb_version())
+    partitions: dict[str, object] | None = None
+    security: dict[str, object] | None = None
+    if deep:
+        partitions = classify_partitions(list_block_devices_by_name(serial))
+        security = build_security_posture(props, get_selinux_state(serial))
+    report = build_report(
+        serial,
+        props,
+        kernel_raw,
+        adb=adb_version(),
+        partitions=partitions,
+        security=security,
+    )
     return report
 
 
@@ -374,19 +585,21 @@ def _pick_device(serial: str | None) -> str:
 def run_cli(args: argparse.Namespace) -> int:
     try:
         serial = _pick_device(args.serial)
-        report = collect_report(serial)
+        report = collect_report(serial, deep=args.deep)
     except (RuntimeError, subprocess.SubprocessError) as exc:
         print(json.dumps({"error": str(exc)}, ensure_ascii=False), file=sys.stderr)
         return 2
 
     if args.export:
         write_report(report, args.export)
+    if args.summary:
+        print(human_summary(report))
     if args.finder or args.open_finder:
         url = build_finder_url(report)
         print(url)
         if args.open_finder:
             webbrowser.open(url)
-    if not args.finder and not args.open_finder:
+    if not any((args.summary, args.finder, args.open_finder)):
         print(json.dumps(report, indent=2, ensure_ascii=False))
     return 0
 
@@ -398,6 +611,7 @@ def run_gui() -> int:
     try:
         from PySide6.QtWidgets import (
             QApplication,
+            QCheckBox,
             QComboBox,
             QFileDialog,
             QHBoxLayout,
@@ -438,6 +652,11 @@ def run_gui() -> int:
             self.export_button = QPushButton("Export JSON report")
             self.finder_button = QPushButton("Open in Finder")
             self.copy_button = QPushButton("Copy Finder link")
+            self.deep_box = QCheckBox("Deep scan (partitions + security, read-only)")
+            self.deep_box.setToolTip(
+                "Runs only `ls -l /dev/block/by-name/` and `getenforce`; "
+                "no partition is opened or copied."
+            )
             self.export_button.setEnabled(False)
             self.finder_button.setEnabled(False)
             self.copy_button.setEnabled(False)
@@ -461,6 +680,7 @@ def run_gui() -> int:
             layout = QVBoxLayout()
             layout.addWidget(self.status)
             layout.addLayout(device_row)
+            layout.addWidget(self.deep_box)
             layout.addWidget(self.table, 1)
             layout.addLayout(action_row)
 
@@ -509,7 +729,7 @@ def run_gui() -> int:
             if not serial:
                 return
             try:
-                self.report = collect_report(serial)
+                self.report = collect_report(serial, deep=self.deep_box.isChecked())
             except (RuntimeError, subprocess.SubprocessError) as exc:
                 QMessageBox.critical(self, "Inspection failed", str(exc))
                 return
@@ -520,7 +740,8 @@ def run_gui() -> int:
                 self.table.insertRow(row)
                 self.table.setItem(row, 0, QTableWidgetItem(key))
                 self.table.setItem(row, 1, QTableWidgetItem(value or "(empty)"))
-            self.status.setText(f"Read-only inspection complete: {serial}")
+            mode = "deep read-only" if self.deep_box.isChecked() else "read-only"
+            self.status.setText(f"Inspection complete ({mode}): {serial}")
             self._set_actions(True)
 
         def export_report(self) -> None:
@@ -576,6 +797,37 @@ def run_gui() -> int:
             ("Kernel", human_kernel(report)),
             ("Collected", str(report.get("collected_at") or "")),
         ]
+        intelligence = report.get("intelligence", {})
+        if isinstance(intelligence, dict) and intelligence:
+            rows.extend(
+                [
+                    ("Device class", str(intelligence.get("device_class") or "unknown")),
+                    ("Dynamic partitions", str(intelligence.get("dynamic_partitions") or "unknown")),
+                    ("Virtual A/B", str(intelligence.get("virtual_ab") or "unknown")),
+                    ("Current slot", str(intelligence.get("current_slot") or "unknown")),
+                ]
+            )
+        partitions = report.get("partitions", {})
+        if isinstance(partitions, dict) and partitions:
+            slots = partitions.get("ab_slots") or []
+            boot = partitions.get("boot_related") or []
+            rows.extend(
+                [
+                    ("Partitions", f"{partitions.get('count', 0)} entries"),
+                    ("A/B slots", "/".join(map(str, slots)) if slots else "A-only or unknown"),
+                    ("Boot-related", ", ".join(map(str, boot)) if boot else "none recognized"),
+                ]
+            )
+        security = report.get("security", {})
+        if isinstance(security, dict) and security:
+            rows.extend(
+                [
+                    ("SELinux", str(security.get("selinux") or "unknown")),
+                    ("Verified boot", str(security.get("verified_boot_state") or "unknown")),
+                    ("Bootloader locked", str(security.get("bootloader_locked") or "unknown")),
+                    ("AVB version", str(security.get("avb_version") or "unknown")),
+                ]
+            )
         return rows
 
     app = QApplication(sys.argv)
@@ -591,6 +843,14 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--export", type=Path, help="write the JSON report to this path")
     parser.add_argument("--finder", action="store_true", help="print the Finder URL")
     parser.add_argument(
+        "--deep",
+        action="store_true",
+        help="also enumerate boot-related partitions and security posture (read-only)",
+    )
+    parser.add_argument(
+        "--summary", action="store_true", help="print a short human-readable summary"
+    )
+    parser.add_argument(
         "--open-finder", action="store_true", help="open the Finder URL in the browser"
     )
     parser.add_argument("--version", action="version", version=f"{APP_NAME} {VERSION}")
@@ -599,7 +859,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
 
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
-    if args.cli or args.export or args.finder or args.open_finder:
+    if args.cli or args.export or args.finder or args.open_finder or args.summary:
         return run_cli(args)
     return run_gui()
 

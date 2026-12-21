@@ -178,6 +178,176 @@ class CollectReportTests(unittest.TestCase):
         self.assertEqual(report["kernel"]["version"], "6.1.99")
         self.assertEqual(report["device"]["model"], "Pixel 9")
         self.assertIn(("version",), calls)
+        # Without deep=True no partition or security commands are run.
+        self.assertEqual(report["partitions"], {})
+        self.assertEqual(report["security"], {})
+
+    def test_deep_collect_is_still_read_only(self) -> None:
+        calls: list[tuple[str, ...]] = []
+
+        def fake_adb(*args: str, timeout: int = 15) -> str:
+            calls.append(args)
+            if args == ("-s", "ABC123", "shell", "uname", "-r"):
+                return "6.1.99-android14-11-gabc123\n"
+            if args == ("version",):
+                return "Android Debug Bridge version 1.0.41\n"
+            if args == ("-s", "ABC123", "shell", "ls", "-l", "/dev/block/by-name/"):
+                return SAMPLE_BY_NAME_LISTING
+            if args == ("-s", "ABC123", "shell", "getenforce"):
+                return "Enforcing\n"
+            raise AssertionError(f"unexpected adb call: {args}")
+
+        props = main.parse_getprop(
+            SAMPLE_PROPS_OUTPUT
+            + "[ro.boot.verifiedbootstate]: [green]\n"
+            + "[ro.boot.flash.locked]: [1]\n"
+            + "[ro.boot.avb_version]: [1.3]\n"
+        )
+        with mock.patch.object(main, "get_properties", return_value=props):
+            with mock.patch.object(main, "run_adb", side_effect=fake_adb):
+                report = main.collect_report("ABC123", deep=True)
+
+        partition_names = report["partitions"]["entries"]
+        self.assertIn("boot_a", partition_names)
+        self.assertEqual(report["partitions"]["ab_slots"], ["a", "b"])
+        self.assertEqual(report["security"]["selinux"], "Enforcing")
+        self.assertEqual(report["security"]["verified_boot_state"], "green")
+        # Every command issued is an ADB read: getprop, uname, version, ls, getenforce.
+        allowed = {
+            ("version",),
+            ("-s", "ABC123", "shell", "uname", "-r"),
+            ("-s", "ABC123", "shell", "ls", "-l", "/dev/block/by-name/"),
+            ("-s", "ABC123", "shell", "getenforce"),
+        }
+        self.assertTrue(set(calls) <= allowed, calls)
+
+
+SAMPLE_BY_NAME_LISTING = """total 0
+lrwxrwxrwx 1 root root 21 2026-01-01 00:00 boot_a -> /dev/block/sda12
+lrwxrwxrwx 1 root root 21 2026-01-01 00:00 boot_b -> /dev/block/sda13
+lrwxrwxrwx 1 root root 21 2026-01-01 00:00 init_boot_a -> /dev/block/sda14
+lrwxrwxrwx 1 root root 21 2026-01-01 00:00 init_boot_b -> /dev/block/sda15
+lrwxrwxrwx 1 root root 21 2026-01-01 00:00 vbmeta_a -> /dev/block/sda16
+lrwxrwxrwx 1 root root 21 2026-01-01 00:00 vbmeta_b -> /dev/block/sda17
+lrwxrwxrwx 1 root root 21 2026-01-01 00:00 super -> /dev/block/sda18
+lrwxrwxrwx 1 root root 21 2026-01-01 00:00 userdata -> /dev/block/sda19
+"""
+
+
+class PartitionDiscoveryTests(unittest.TestCase):
+    def test_parses_ls_listing(self) -> None:
+        links = main.parse_by_name_listing(SAMPLE_BY_NAME_LISTING)
+        self.assertEqual(links["boot_a"], "/dev/block/sda12")
+        self.assertEqual(links["super"], "/dev/block/sda18")
+        self.assertEqual(len(links), 8)
+
+    def test_ignores_non_symlink_noise(self) -> None:
+        output = "total 0\nnot a link\nlrwxrwxrwx 1 root root 1 x boot_a -> /dev/block/sda1\n"
+        self.assertEqual(main.parse_by_name_listing(output), {"boot_a": "/dev/block/sda1"})
+
+    def test_classifies_ab_and_boot_related(self) -> None:
+        links = main.parse_by_name_listing(SAMPLE_BY_NAME_LISTING)
+        result = main.classify_partitions(links)
+        self.assertEqual(result["ab_slots"], ["a", "b"])
+        self.assertEqual(result["count"], 8)
+        for base in ("boot", "init_boot", "vbmeta", "super"):
+            self.assertIn(base, result["boot_related"])
+        self.assertIn("userdata", result["other"])
+        self.assertNotIn("userdata", result["boot_related"])
+
+    def test_a_only_device_has_no_slots(self) -> None:
+        result = main.classify_partitions({"boot": "/dev/block/mmcblk0p20", "recovery": "/dev/block/mmcblk0p21"})
+        self.assertEqual(result["ab_slots"], [])
+        self.assertEqual(result["boot_related"], ["boot", "recovery"])
+
+    def test_empty_listing_is_safe(self) -> None:
+        result = main.classify_partitions({})
+        self.assertEqual(result["count"], 0)
+        self.assertEqual(result["boot_related"], [])
+        self.assertEqual(result["entries"], {})
+
+
+class DeviceIntelligenceTests(unittest.TestCase):
+    def test_maps_documented_properties(self) -> None:
+        props = main.parse_getprop(
+            "[ro.build.characteristics]: [default]\n"
+            "[ro.treble.enabled]: [true]\n"
+            "[ro.boot.dynamic_partitions]: [true]\n"
+            "[ro.virtual_ab.enabled]: [true]\n"
+            "[ro.boot.slot_suffix]: [_b]\n"
+            "[ro.product.first_api_level]: [34]\n"
+            "[ro.build.type]: [user]\n"
+            "[ro.build.tags]: [release-keys]\n"
+        )
+        info = main.build_intelligence(props)
+        self.assertEqual(info["device_class"], "default")
+        self.assertEqual(info["treble"], "true")
+        self.assertEqual(info["dynamic_partitions"], "true")
+        self.assertEqual(info["virtual_ab"], "true")
+        self.assertEqual(info["current_slot"], "_b")
+        self.assertEqual(info["first_api_level"], "34")
+        self.assertEqual(info["build_tags"], "release-keys")
+
+    def test_missing_properties_stay_empty(self) -> None:
+        info = main.build_intelligence({})
+        self.assertEqual(info["device_class"], "")
+        self.assertEqual(info["dynamic_partitions"], "")
+        self.assertEqual(info["current_slot"], "")
+
+    def test_report_includes_intelligence_section(self) -> None:
+        report = main.build_report(
+            "X", {"ro.boot.dynamic_partitions": "true"}, ""
+        )
+        self.assertEqual(report["intelligence"]["dynamic_partitions"], "true")
+        self.assertIn("Dynamic/VAB:", main.human_summary(report))
+
+
+class SecurityPostureTests(unittest.TestCase):
+    def test_maps_documented_properties(self) -> None:
+        props = main.parse_getprop(
+            "[ro.boot.verifiedbootstate]: [orange]\n"
+            "[ro.boot.flash.locked]: [0]\n"
+            "[ro.boot.avb_version]: [1.3]\n"
+            "[ro.debuggable]: [0]\n"
+            "[ro.secure]: [1]\n"
+        )
+        posture = main.build_security_posture(props, "Permissive")
+        self.assertEqual(posture["selinux"], "Permissive")
+        self.assertEqual(posture["verified_boot_state"], "orange")
+        self.assertEqual(posture["bootloader_locked"], "0")
+        self.assertEqual(posture["avb_version"], "1.3")
+        self.assertEqual(posture["secure"], "1")
+
+    def test_unknown_values_stay_empty_not_guessed(self) -> None:
+        posture = main.build_security_posture({}, "")
+        self.assertEqual(posture["selinux"], "unknown")
+        self.assertEqual(posture["verified_boot_state"], "")
+        self.assertEqual(posture["bootloader_locked"], "")
+
+
+class HumanSummaryTests(unittest.TestCase):
+    def test_includes_core_fields(self) -> None:
+        text = main.human_summary(sample_report())
+        self.assertIn("Pixel 9", text)
+        self.assertIn("6.1.99", text)
+
+    def test_missing_values_are_reported_as_unknown(self) -> None:
+        text = main.human_summary(main.build_report("X", {}, ""))
+        self.assertIn("unknown", text)
+        self.assertNotIn("Partitions:", text)
+
+    def test_includes_partitions_when_present(self) -> None:
+        report = main.build_report(
+            "X",
+            main.parse_getprop(SAMPLE_PROPS_OUTPUT),
+            "6.1.99",
+            partitions=main.classify_partitions(main.parse_by_name_listing(SAMPLE_BY_NAME_LISTING)),
+            security=main.build_security_posture({}, "Enforcing"),
+        )
+        text = main.human_summary(report)
+        self.assertIn("Partitions:", text)
+        self.assertIn("Boot-related:", text)
+        self.assertIn("SELinux:", text)
 
 
 class WriteReportTests(unittest.TestCase):

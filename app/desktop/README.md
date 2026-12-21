@@ -9,6 +9,11 @@ the UI, and it only performs read-only ADB inspection.
 - Reads all system properties in a single `adb shell getprop` round-trip.
 - Reads the kernel with `adb shell uname -r` and parses version/branch/KMI.
 - Normalizes manufacturer and chipset to the Finder's documented values.
+- Derives device intelligence: device class, Treble, dynamic partitions,
+  Virtual A/B, current slot, build type/tags.
+- **Deep scan** (opt-in): lists `/dev/block/by-name` symlinks, detects A/B slots,
+  flags boot-related partitions, and reads `getenforce` plus verified-boot and
+  bootloader-lock properties.
 - Shows the report in a table and exports versioned JSON.
 - Opens or copies a Finder deep link for the selected device.
 
@@ -28,14 +33,39 @@ ADB must be installed and available on PATH. No device changes are performed.
 ## CLI
 
 ```bash
-python main.py --cli                     # JSON to stdout
+python main.py --cli                        # JSON to stdout
+python main.py --cli --deep --summary       # human-readable, incl. partitions
 python main.py --cli --export report.json
-python main.py --cli --finder            # Finder URL only
-python main.py --cli --open-finder       # open the Finder in a browser
+python main.py --cli --deep --export report.json --finder
+python main.py --cli --open-finder
 python main.py --cli --serial ABC123
 ```
 
 The CLI path does not import PySide6, so it works on servers and in CI.
+
+## Deep scan (read-only)
+
+The only extra commands are:
+
+| Command | Purpose |
+|---|---|
+| `adb shell ls -l /dev/block/by-name/` | partition names + symlink targets |
+| `adb shell getenforce` | current SELinux mode |
+
+Nothing is opened, `dd`'ed, pulled, or written. If `/dev/block/by-name` is
+hidden by the vendor or the shell lacks permission, the partition section stays
+empty instead of failing the report.
+
+Partition classification:
+
+- A/B slots detected from `_a`/`_b` suffixes (`ab_slots: ["a", "b"]`).
+- Boot-related base names flagged: `boot`, `init_boot`, `vendor_boot`, `dtbo`,
+  `vbmeta`, `vbmeta_system`, `vbmeta_vendor`, `recovery`, `super`, `metadata`,
+  `misc`, `persist`, `odm`, `vendor`, `system`, `product`.
+- Every other name is listed under `other` — never dropped.
+
+This is diagnostic evidence only. A partition list is not proof that a device is
+rootable, and the app never suggests or runs an exploit.
 
 ## Tests
 
@@ -43,9 +73,11 @@ The CLI path does not import PySide6, so it works on servers and in CI.
 python -m unittest discover -s app/desktop/tests -v
 ```
 
-The tests cover property parsing, kernel parsing, manufacturer/chipset
-normalization, report construction, Finder URLs, and file export. They never
-call ADB and never need a device.
+The 30 tests cover property parsing, kernel parsing, manufacturer/chipset
+normalization, report construction, Finder URLs, file export, partition listing
+parsing/classification (A/B and A-only), intelligence mapping, security
+posture, human summary, and deep collection. They never call ADB and never need
+a device.
 
 ## Safety
 

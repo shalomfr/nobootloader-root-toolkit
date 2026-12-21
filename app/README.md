@@ -7,10 +7,11 @@ tool database through the Finder.
 
 ## Project status
 
-**v0.2 — read-only diagnostics.** No rooting or exploit execution is implemented,
-and the app does not write to any device. The first milestone from the original
-plan (device detection + information collection + report export) is complete in
-the desktop app; the Android companion mirrors it with public build data.
+**v0.3 — read-only diagnostics + device intelligence.** No rooting or exploit
+execution is implemented, and the app does not write to any device. Beyond the
+v0.2 metadata report, the desktop app now discovers boot-related partitions
+from `/dev/block/by-name` and summarizes the security posture (SELinux, verified
+boot, bootloader lock state) using read-only commands only.
 
 ## Initial goals
 
@@ -19,7 +20,10 @@ the desktop app; the Android companion mirrors it with public build data.
       security patch, and kernel version.
 - [x] Export a versioned JSON diagnostic report.
 - [x] Hand the metadata to the Finder with a documented deep link.
-- [ ] Identify available boot-related partitions without modifying them.
+- [x] Identify available boot-related partitions without modifying them.
+- [x] Report read-only security posture (SELinux mode, verified boot state,
+      bootloader lock flag, AVB version) and device intelligence (dynamic
+      partitions, Virtual A/B, current slot, Treble).
 - [ ] Export a boot image only through an explicitly selected, supported,
       read-only method, with verified metadata and hashes.
 - [ ] Match reports against a bundled copy of the tool database (today the
@@ -44,9 +48,9 @@ the desktop app; the Android companion mirrors it with public build data.
 app/
   README.md
   desktop/                 # Python 3.11+ / PySide6 control center
-    main.py                # ADB inspection, JSON report, Finder deep link, CLI
+    main.py                # ADB inspection, partitions, security, JSON report, Finder, CLI
     requirements.txt
-    tests/                 # pure unit tests (no ADB, no PySide6)
+    tests/                 # 30 pure unit tests (no ADB, no PySide6)
   android/                 # Java companion for on-device public build info
     settings.gradle.kts
     build.gradle.kts
@@ -71,9 +75,13 @@ Headless, for automation or a machine without a GUI:
 
 ```bash
 python main.py --cli --export report.json
-python main.py --cli --finder
+python main.py --cli --deep --summary
+python main.py --cli --deep --export report.json --finder
 python main.py --cli --open-finder --serial <adb-serial>
 ```
+
+`--deep` adds partition discovery and security posture. It still issues only
+read-only commands: `ls -l /dev/block/by-name/` and `getenforce`.
 
 Tests:
 
@@ -81,23 +89,34 @@ Tests:
 python -m unittest discover -s app/desktop/tests -v
 ```
 
-## Report schema (v0.2, schema 1)
+## Report schema (v0.3, schema 2)
 
 The JSON report is intentionally explicit about provenance and unknowns:
 
 ```json
 {
-  "schema": 1,
-  "tool": { "name": "Root Toolkit", "version": "0.2.0" },
+  "schema": 2,
+  "tool": { "name": "Root Toolkit", "version": "0.3.0" },
   "read_only": true,
   "serial": "…",
   "collected_at": "…",
   "adb": "adb version …",
   "device": { "manufacturer", "manufacturer_raw", "model", "device", "soc_manufacturer", "chipset", … },
   "android": { "release", "major", "sdk", "security_patch", "build_id", "fingerprint", … },
-  "kernel": { "raw", "version", "branch", "rc", "kmi" }
+  "kernel": { "raw", "version", "branch", "rc", "kmi" },
+  "intelligence": { "device_class", "treble", "dynamic_partitions", "virtual_ab", "current_slot", … },
+  "partitions": { "count", "ab_slots", "boot_related", "other", "entries" },
+  "security": { "selinux", "verified_boot_state", "bootloader_locked", "avb_version", … }
 }
 ```
+
+`intelligence` is always derived from `getprop`. `partitions` and `security`
+are populated by `--deep` (or the GUI checkbox) and stay `{}` otherwise.
+
+Partition discovery lists `/dev/block/by-name` symlinks and classifies them:
+A/B slots are detected from `_a`/`_b` suffixes, and documented boot-related
+names (`boot`, `init_boot`, `vendor_boot`, `dtbo`, `vbmeta`, `super`, …) are
+flagged. Unknown names are shown, never dropped or mapped to a guess.
 
 The Finder link uses `mfr`, `model`, `android`, `kernel`, `chipset` and `spl`
 only when the values are known, so the Finder can answer "unknown" honestly
@@ -105,14 +124,16 @@ instead of receiving a guessed value.
 
 ## Roadmap
 
-1. **Boot partition discovery** — list block devices and sizes read-only
-   (`adb shell ls -l /dev/block/by-name`), mapped to documented partition names.
+1. ~~**Boot partition discovery**~~ — done in v0.3 (read-only listing and
+   classification).
 2. **Read-only image export** — only through an explicit method (for example
    `adb exec-out dd` from a user-selected partition), with SHA-256 + size and a
    preview before saving.
 3. **Local matching** — load the Finder dataset from a generated JSON export and
    show the same statuses offline; keep the browser Finder as the source of truth.
-4. **Android companion parity** — share the same JSON schema and Finder link.
+4. **Android companion parity** — share the same JSON schema and Finder link;
+   partition listing stays desktop-only because `/dev/block/by-name` is not
+   readable by ordinary apps.
 5. **Audit log** — append every action (timestamp, serial, command shape) to a
    local log without secrets, to make support reports reproducible.
 
