@@ -31,7 +31,7 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Device companion and MTK-SU / Unisoc-SU front-end.
+ * Device companion and MTK-SU / Unisoc-SU / GhostLock front-end.
  *
  * Shows public build information, exports it as JSON, hands it to the
  * repository's Finder, and lists the documented tools. The diagnostics stay
@@ -39,6 +39,8 @@ import java.util.Locale;
  * shell to uid 0 on compatible MediaTek devices, and the Unisoc-SU section
  * drives the EngineerMode reverse shell and the cmd_services root client on
  * compatible Unisoc devices — both only when the user presses a button.
+ * GhostLock is not a portable payload: its section only performs read-only
+ * build/kernel triage and can open the canonical upstream app when installed.
  */
 public final class MainActivity extends Activity {
 
@@ -73,6 +75,12 @@ public final class MainActivity extends Activity {
     private Button unisocRunButton;
     private Button unisocRootButton;
     private boolean unisocBusy;
+    private TextView ghostLockSource;
+    private TextView ghostLockStatus;
+    private TextView ghostLockOutput;
+    private Button ghostLockCheckButton;
+    private Button ghostLockOpenButton;
+    private boolean ghostLockBusy;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -110,6 +118,7 @@ public final class MainActivity extends Activity {
 
         addRootSection(layout, pad);
         addUnisocSection(layout, pad);
+        addGhostLockSection(layout, pad);
 
         TextView catalogTitle = new TextView(this);
         catalogTitle.setText("קטלוג הכלים במכשיר");
@@ -168,6 +177,7 @@ public final class MainActivity extends Activity {
         finderUrl = buildFinderUrl();
         refreshRootSource();
         updateUnisocRootButton();
+        refreshGhostLockSource();
     }
 
     private void renderTools() {
@@ -795,6 +805,178 @@ public final class MainActivity extends Activity {
         }).start();
     }
 
+    private void addGhostLockSection(LinearLayout layout, int pad) {
+        TextView title = new TextView(this);
+        title.setText("GhostLock (CVE-2026-43499)");
+        title.setTextSize(20);
+        title.setPadding(0, pad, 0, pad / 2);
+        layout.addView(title);
+
+        TextView hint = new TextView(this);
+        hint.setText("בדיקת התאמה ופתיחת אפליקציית GhostLock מותקנת. האפליקציה אינה אורזת "
+                + "או מורידה קוד ניצול ואין כאן כפתור הרצה כללי: GhostLock דורש פורט/offsets "
+                + "לפי build מדויק, ופורט שגוי עלול לגרום ל-kernel panic או bootloop. "
+                + "אפליקציית LSPrivilege הרשמית דורשת Android 12+, ובתיעוד אין פורט Exynos "
+                + "מאומת ל-Android 11 או לטבלט Galaxy.");
+        hint.setTextSize(13);
+        layout.addView(hint);
+
+        ghostLockSource = new TextView(this);
+        ghostLockSource.setTextSize(13);
+        ghostLockSource.setPadding(0, pad / 2, 0, pad / 2);
+        layout.addView(ghostLockSource);
+
+        ghostLockStatus = new TextView(this);
+        ghostLockStatus.setTextSize(14);
+        ghostLockStatus.setText("לחצו על 'בדיקת התאמה מלאה' כדי לבדוק את המכשיר.");
+        ghostLockStatus.setPadding(0, pad / 2, 0, pad / 2);
+        layout.addView(ghostLockStatus);
+
+        LinearLayout row1 = new LinearLayout(this);
+        row1.setOrientation(LinearLayout.HORIZONTAL);
+        ghostLockCheckButton = addDialogButton(row1, "בדיקת התאמה מלאה",
+                v -> checkGhostLock());
+        ghostLockOpenButton = addDialogButton(row1, "פתיחת GhostLock App",
+                v -> openGhostLockApp());
+        layout.addView(row1);
+
+        LinearLayout row2 = new LinearLayout(this);
+        row2.setOrientation(LinearLayout.HORIZONTAL);
+        addDialogButton(row2, "מדריך הרצה", v -> showGhostLockGuide());
+        addDialogButton(row2, "העתקת פקודות ADB",
+                v -> copyText("פקודות אבחון GhostLock ל-ADB", GhostLock.DIAGNOSTIC_COMMANDS));
+        layout.addView(row2);
+
+        LinearLayout row3 = new LinearLayout(this);
+        row3.setOrientation(LinearLayout.HORIZONTAL);
+        addDialogButton(row3, "חיפוש פורט ב-Finder", v -> openUrl(finderUrl));
+        addDialogButton(row3, "דף ההורדות", v -> openUrl(GhostLock.APP_RELEASES_URL));
+        layout.addView(row3);
+
+        ghostLockOutput = new TextView(this);
+        ghostLockOutput.setTextSize(12);
+        ghostLockOutput.setTypeface(Typeface.MONOSPACE);
+        ghostLockOutput.setTextIsSelectable(true);
+        addOutputButtons(layout, ghostLockOutput);
+        layout.addView(ghostLockOutput);
+    }
+
+    private void refreshGhostLockSource() {
+        if (ghostLockSource == null) {
+            return;
+        }
+        boolean installed = isInstalled(GhostLock.APP_PACKAGE);
+        ghostLockSource.setText("מנוע GhostLock: בדיקת התאמה בקריאה בלבד · אפליקציית LSPrivilege ("
+                + ltr(GhostLock.APP_PACKAGE) + "): "
+                + (installed ? "מותקנת" : "לא מותקנת")
+                + " · קוד ניצול אינו נארז ב-APK ואינו יורד אוטומטית");
+    }
+
+    private void setGhostLockBusy(final boolean busy) {
+        ghostLockBusy = busy;
+        if (ghostLockCheckButton != null) {
+            ghostLockCheckButton.setEnabled(!busy);
+        }
+        if (ghostLockOpenButton != null) {
+            ghostLockOpenButton.setEnabled(!busy);
+        }
+    }
+
+    private void checkGhostLock() {
+        if (ghostLockBusy) {
+            return;
+        }
+        setGhostLockBusy(true);
+        ghostLockStatus.setText("בודק את המכשיר...");
+        if (ghostLockOutput != null) {
+            ghostLockOutput.setText("בודק...");
+        }
+        new Thread(() -> {
+            String text;
+            String summary;
+            try {
+                text = GhostLock.probe(this);
+                GhostLock.KernelVerdict verdict = GhostLock.checkKernel(GhostLock.kernel());
+                summary = "סטטוס קרנל [" + verdict.status + "]: " + verdict.reason;
+            } catch (RuntimeException exc) {
+                text = "[שגיאה] " + exc;
+                summary = "הבדיקה נכשלה.";
+            }
+            final String finalText = text;
+            final String finalSummary = summary;
+            runOnUiThread(() -> {
+                if (ghostLockOutput != null) {
+                    ghostLockOutput.setText(finalText);
+                }
+                if (ghostLockStatus != null) {
+                    ghostLockStatus.setText(finalSummary);
+                }
+                refreshGhostLockSource();
+                setGhostLockBusy(false);
+            });
+        }).start();
+    }
+
+    private void openGhostLockApp() {
+        if (isInstalled(GhostLock.APP_PACKAGE)) {
+            openPackage(GhostLock.APP_PACKAGE);
+            return;
+        }
+        new AlertDialog.Builder(this)
+                .setTitle("GhostLock App לא מותקן")
+                .setMessage("לא נמצאה האפליקציה הרשמית " + ltr(GhostLock.APP_PACKAGE)
+                        + " (LSPrivilege).\n\nהיא דורשת Android 12+ (minSdk 31) ופרופיל "
+                        + "תואם ל-build; ב-Android 11 היא לא תותקן. אם יש לכם מכשיר ופרופיל "
+                        + "מתאימים, אפשר לפתוח את דף ההורדות. פורקים קהילתיים אינם נבדקו "
+                        + "על ידינו ואינם מופעלים מכאן.")
+                .setPositiveButton("דף ההורדות",
+                        (dialog, which) -> openUrl(GhostLock.APP_RELEASES_URL))
+                .setNegativeButton("סגירה", null)
+                .show();
+    }
+
+    private void showGhostLockGuide() {
+        int pad = (int) (20 * getResources().getDisplayMetrics().density);
+        LinearLayout content = new LinearLayout(this);
+        content.setOrientation(LinearLayout.VERTICAL);
+        content.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        content.setPadding(pad, pad, pad, 0);
+
+        TextView body = new TextView(this);
+        body.setText(GhostLock.guide());
+        body.setTextSize(15);
+        body.setTextIsSelectable(true);
+        ScrollView scroll = new ScrollView(this);
+        scroll.addView(body);
+        content.addView(scroll, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
+
+        final AlertDialog[] holder = new AlertDialog[1];
+        LinearLayout row1 = new LinearLayout(this);
+        row1.setOrientation(LinearLayout.HORIZONTAL);
+        row1.setPadding(0, pad / 2, 0, 0);
+        addDialogButton(row1, "תיעוד GhostLock", v -> openUrl(GhostLock.DOC_URL));
+        addDialogButton(row1, "העתקת פקודות ADB",
+                v -> copyText("פקודות אבחון GhostLock ל-ADB", GhostLock.DIAGNOSTIC_COMMANDS));
+        content.addView(row1);
+
+        LinearLayout row2 = new LinearLayout(this);
+        row2.setOrientation(LinearLayout.HORIZONTAL);
+        addDialogButton(row2, "סגירה", v -> {
+            if (holder[0] != null) {
+                holder[0].dismiss();
+            }
+        });
+        content.addView(row2);
+
+        AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle("מדריך GhostLock")
+                .setView(content)
+                .create();
+        holder[0] = dialog;
+        dialog.show();
+    }
+
     private void openEngineerMode() {
         Intent explicit = new Intent(Intent.ACTION_MAIN);
         explicit.addCategory(Intent.CATEGORY_DEFAULT);
@@ -890,7 +1072,9 @@ public final class MainActivity extends Activity {
         text.append("האבחון הזה בקריאה בלבד ולעולם אינו מבקש root. סעיף MTK-SU "
                 + "למטה יכול לבקש root זמני במכשירי MediaTek תואמים, וסעיף Unisoc-SU "
                 + "מפעיל את ה-reverse shell של EngineerMode ואת לקוח ה-root של "
-                + "cmd_services במכשירי Unisoc תואמים — שניהם רק בלחיצת כפתור.");
+                + "cmd_services במכשירי Unisoc תואמים — שניהם רק בלחיצת כפתור. "
+                + "סעיף GhostLock הוא בדיקת התאמה בקריאה בלבד ופתיחת אפליקציית "
+                + "LSPrivilege מותקנת; הוא אינו מריץ ניצול.");
         return text.toString();
     }
 
@@ -1033,7 +1217,10 @@ public final class MainActivity extends Activity {
         text.append("מלווה אנדרואיד לבדיקת מכשירי Android שבבעלותכם: אבחון build בקריאה "
                 + "בלבד, קטלוג 14 כלים מתועדים ומנוע התאמה באתר, ושני מסלולי root זמניים — "
                 + "MTK-SU למכשירי MediaTek עם Android 9 ומטה, ו-Unisoc-SU למכשירי "
-                + "Unisoc/Spreadtrum עד Android 13 (דרך EngineerMode ו-cmd_services).\n\n");
+                + "Unisoc/Spreadtrum עד Android 13 (דרך EngineerMode ו-cmd_services). "
+                + "סעיף GhostLock (CVE-2026-43499) הוא בדיקת התאמה בקריאה בלבד ופתיחת "
+                + "אפליקציית LSPrivilege הרשמית אם היא מותקנת; אין בו קוד ניצול ואין פורט "
+                + "Exynos מאומת ל-Android 11.\n\n");
         text.append("למי זה מיועד: למחקר אבטחה, לימוד ובדיקה על מכשירים בבעלותכם בלבד. "
                 + "אין להשתמש בכלי על מכשיר שאינו שלכם. root במסלולים אלה זמני, אינו "
                 + "מותקן כמנהל SU ואינו שורד reboot.\n\n");

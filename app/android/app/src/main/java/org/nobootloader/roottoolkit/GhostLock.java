@@ -1,0 +1,417 @@
+package org.nobootloader.roottoolkit;
+
+import android.content.Context;
+import android.os.Build;
+
+import java.io.BufferedReader;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileReader;
+import java.io.InputStreamReader;
+import java.util.Locale;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.zip.GZIPInputStream;
+
+/**
+ * Read-only GhostLock (CVE-2026-43499) triage and upstream-app hand-off.
+ *
+ * GhostLock is a per-build kernel exploit: the offsets must come from the exact
+ * boot image/kernel of the device, and a wrong port can panic the kernel or
+ * bootloop the device. No exploit binary is bundled or downloaded here. This
+ * class only inspects public build data and, when the canonical upstream app is
+ * already installed, lets the activity open it.
+ */
+final class GhostLock {
+
+    static final String CVE = "CVE-2026-43499";
+
+    /** Canonical upstream app (formerly YuKongA/ghostlock-app). */
+    static final String APP_PACKAGE = "org.lsposed.lsprivilege";
+    static final String APP_REPO_URL = "https://github.com/LSPosed/LSPrivilege";
+    static final String APP_RELEASES_URL =
+            "https://github.com/LSPosed/LSPrivilege/releases/latest";
+
+    static final String EXPLOIT_REPO_URL =
+            "https://github.com/NebuSec/CyberMeowfia/tree/main/IonStack/CVE-2026-43499";
+    static final String DOC_URL =
+            "https://github.com/unisocsu/nobootloader-root-toolkit/blob/main/docs/cve-2026-43499-ghostlock.md";
+
+    /** Read-only ADB diagnostics. The first three commands are from the repo docs. */
+    static final String DIAGNOSTIC_COMMANDS =
+            "uname -r\n"
+            + "getprop ro.build.version.security_patch\n"
+            + "getprop ro.product.device\n"
+            + "getprop ro.board.platform\n"
+            + "getprop ro.hardware\n"
+            + "zcat /proc/config.gz | grep CONFIG_FUTEX_PI\n"
+            + "ls -l /dev/ashmem\n";
+
+    private static final Pattern VERSION =
+            Pattern.compile("(\\d+)\\.(\\d+)(?:\\.(\\d+))?");
+
+    private static final String UNKNOWN_FIXES =
+            "6.1.175, 6.6.140, 6.12.86, 6.18.27, 7.0.4";
+
+    private GhostLock() {
+    }
+
+    static final class KernelVerdict {
+        /** Matches the Finder tokens: likely, patched, unknown, na. */
+        final String status;
+        final String reason;
+        final String branch;
+
+        KernelVerdict(String status, String reason, String branch) {
+            this.status = status;
+            this.reason = reason;
+            this.branch = branch;
+        }
+    }
+
+    static final class FutexState {
+        /** enabled, disabled, or unknown. */
+        final String status;
+        final String detail;
+
+        FutexState(String status, String detail) {
+            this.status = status;
+            this.detail = detail;
+        }
+    }
+
+    static String kernel() {
+        String version = System.getProperty("os.version");
+        return version == null || version.trim().isEmpty() ? "unknown" : version.trim();
+    }
+
+    /**
+     * Mirrors matchGhostLock() in docs/finder-engine.js, using only the
+     * documented vulnerable range and fixed releases.
+     */
+    static KernelVerdict checkKernel(String raw) {
+        String version = raw == null ? "" : raw.trim();
+        if (version.isEmpty() || "unknown".equalsIgnoreCase(version)) {
+            return new KernelVerdict("unknown",
+                    "גרסת הקרנל לא זמינה. יש להזין/לבדוק uname -r מול גרסאות התיקון: "
+                            + UNKNOWN_FIXES + ".", "unknown");
+        }
+        Matcher matcher = VERSION.matcher(version);
+        if (!matcher.find()) {
+            return new KernelVerdict("unknown",
+                    "לא זוהתה גרסת major.minor.patch בתוך: " + version
+                            + ". יש לבדוק uname -r מול גרסאות התיקון: " + UNKNOWN_FIXES + ".",
+                    "unknown");
+        }
+        int major;
+        int minor;
+        int patch;
+        try {
+            major = Integer.parseInt(matcher.group(1));
+            minor = Integer.parseInt(matcher.group(2));
+            patch = matcher.group(3) == null ? 0 : Integer.parseInt(matcher.group(3));
+        } catch (NumberFormatException exc) {
+            return new KernelVerdict("unknown",
+                    "גרסת הקרנל לא ניתנת לפענוח: " + version + ".", "unknown");
+        }
+        String branch = major + "." + minor;
+        if (compare(major, minor, patch, 2, 6, 39) < 0) {
+            return new KernelVerdict("na",
+                    "הקרנל " + version + " ישן מ-2.6.39 — מחוץ לטווח הפגיע של "
+                            + "CVE-2026-43499.", branch);
+        }
+        int fixPatch = fixedPatch(branch);
+        if (fixPatch >= 0) {
+            if (compare(major, minor, patch, major, minor, fixPatch) >= 0) {
+                return new KernelVerdict("patched",
+                        "הקרנל " + version + " ≥ " + branch + "." + fixPatch
+                                + " — תוקן בענף " + branch + " (CVE-2026-43499). אם ה-build "
+                                + "שלך לא מכיל את ה-backport, ה-exploit יראה בזמן ריצה.",
+                        branch);
+            }
+            return new KernelVerdict("likely",
+                    "הקרנל " + version + " לפני התיקון " + branch + "." + fixPatch
+                            + " בענף " + branch + " — פגיע אם CONFIG_FUTEX_PI=y. נדרש "
+                            + "פורט/offsets ל-build המדויק (או בנייה מהמקור של NebuSec). "
+                            + "הטווח הפגיע: 2.6.39–7.1.", branch);
+        }
+        if (major > 7 || (major == 7 && minor >= 1)) {
+            return new KernelVerdict("patched",
+                    "התיקון נכנס ב-7.0.4 ולכן קיים ב-7.1+, לכאורה מתוקן "
+                            + "(טווח המחקר המקורי: 2.6.39–7.1).", branch);
+        }
+        return new KernelVerdict("unknown",
+                "אין גרסה מתוקנת מתועדת לענף " + branch + " (התיקונים המתועדים: "
+                        + UNKNOWN_FIXES + "). הטווח הפגיע הוא 2.6.39–7.1; אם "
+                        + "CONFIG_FUTEX_PI=y, ייתכן שהקרנל פגיע — דרוש פורט/offsets "
+                        + "ל-build המדויק.", branch);
+    }
+
+    private static int fixedPatch(String branch) {
+        if ("6.1".equals(branch)) return 175;
+        if ("6.6".equals(branch)) return 140;
+        if ("6.12".equals(branch)) return 86;
+        if ("6.18".equals(branch)) return 27;
+        if ("7.0".equals(branch)) return 4;
+        return -1;
+    }
+
+    private static int compare(int aMajor, int aMinor, int aPatch,
+                               int bMajor, int bMinor, int bPatch) {
+        if (aMajor != bMajor) return aMajor < bMajor ? -1 : 1;
+        if (aMinor != bMinor) return aMinor < bMinor ? -1 : 1;
+        if (aPatch != bPatch) return aPatch < bPatch ? -1 : 1;
+        return 0;
+    }
+
+    /**
+     * Best-effort Exynos evidence. An empty result is "no signal", not proof
+     * that the SoC is something else: Android 11 exposes no Build.SOC_* fields
+     * and some kernels hide the board names.
+     */
+    static String exynosEvidence() {
+        StringBuilder evidence = new StringBuilder();
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            String socManufacturer = lower(Build.SOC_MANUFACTURER);
+            String socModel = lower(Build.SOC_MODEL);
+            if (socManufacturer.contains("samsung") || socManufacturer.contains("exynos")
+                    || socModel.contains("exynos")) {
+                appendEvidence(evidence, "SOC_MANUFACTURER=" + Build.SOC_MANUFACTURER
+                        + " SOC_MODEL=" + Build.SOC_MODEL);
+            }
+        }
+        String hardware = lower(Build.HARDWARE) + " " + lower(Build.BOARD);
+        if (hardware.contains("exynos") || hardware.contains("s5e")) {
+            appendEvidence(evidence, "hardware=" + Build.HARDWARE
+                    + " board=" + Build.BOARD);
+        }
+        String[] props = {"ro.board.platform", "ro.hardware",
+                "ro.soc.manufacturer", "ro.soc.model"};
+        for (String prop : props) {
+            String value = systemProperty(prop);
+            String lower = lower(value);
+            if (lower.contains("exynos") || lower.startsWith("s5e")
+                    || (prop.startsWith("ro.soc.") && lower.contains("samsung"))) {
+                appendEvidence(evidence, prop + "=" + value);
+            }
+        }
+        if (lower(readText("/proc/cpuinfo")).contains("exynos")) {
+            appendEvidence(evidence, "/proc/cpuinfo מזכיר Exynos");
+        }
+        return evidence.toString();
+    }
+
+    private static void appendEvidence(StringBuilder evidence, String value) {
+        if (value == null || value.trim().isEmpty()) {
+            return;
+        }
+        if (evidence.length() > 0) {
+            evidence.append(" · ");
+        }
+        evidence.append(value);
+    }
+
+    /**
+     * Reads CONFIG_FUTEX_PI from /proc/config.gz when the kernel exposes it and
+     * SELinux allows the read. Missing or unreadable config is reported as
+     * unknown instead of being guessed.
+     */
+    static FutexState futexPi() {
+        File config = new File("/proc/config.gz");
+        if (!config.exists()) {
+            return new FutexState("unknown",
+                    "לא ידוע — /proc/config.gz לא קיים (קרנל ללא IKCONFIG_PROC); "
+                            + "דרוש אימות מקוד/מקור הקרנל.");
+        }
+        if (!config.canRead()) {
+            return new FutexState("unknown",
+                    "לא ידוע — /proc/config.gz חסום לקריאה (כנראה SELinux); "
+                            + "דרוש אימות מקוד/מקור הקרנל.");
+        }
+        BufferedReader reader = null;
+        try {
+            reader = new BufferedReader(new InputStreamReader(
+                    new GZIPInputStream(new FileInputStream(config)), "UTF-8"));
+            String line;
+            while ((line = reader.readLine()) != null) {
+                if (line.startsWith("CONFIG_FUTEX_PI=")) {
+                    String value = line.substring("CONFIG_FUTEX_PI=".length()).trim();
+                    if ("y".equals(value)) {
+                        return new FutexState("enabled",
+                                "CONFIG_FUTEX_PI=y (מתוך /proc/config.gz)");
+                    }
+                    return new FutexState("disabled",
+                            "CONFIG_FUTEX_PI=" + value + " (מתוך /proc/config.gz)");
+                }
+                if (line.contains("CONFIG_FUTEX_PI is not set")) {
+                    return new FutexState("disabled",
+                            "CONFIG_FUTEX_PI כבוי (מתוך /proc/config.gz)");
+                }
+            }
+            return new FutexState("unknown",
+                    "לא ידוע — CONFIG_FUTEX_PI לא הופיע ב-/proc/config.gz; "
+                            + "דרוש אימות מקוד/מקור הקרנל.");
+        } catch (Exception exc) {
+            return new FutexState("unknown",
+                    "לא ידוע — קריאת /proc/config.gz נכשלה (" + exc.getClass().getSimpleName()
+                            + "); דרוש אימות מקוד/מקור הקרנל.");
+        } finally {
+            if (reader != null) {
+                try {
+                    reader.close();
+                } catch (Exception ignored) {
+                    // Nothing useful to do if closing a read-only stream fails.
+                }
+            }
+        }
+    }
+
+    static boolean isUpstreamAppInstalled(Context context) {
+        try {
+            context.getPackageManager().getPackageInfo(APP_PACKAGE, 0);
+            return true;
+        } catch (Exception exc) {
+            return false;
+        }
+    }
+
+    static String portNote() {
+        return portNote(exynosEvidence());
+    }
+
+    private static String portNote(String exynosEvidence) {
+        StringBuilder note = new StringBuilder();
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
+            note.append("אפליקציית LSPrivilege הרשמית (")
+                    .append(APP_PACKAGE)
+                    .append(") דורשת Android 12+ (minSdk 31), כך שאין אפליקציית GhostLock "
+                            + "רשמית מאומתת ל-Android 11. ");
+            if (!exynosEvidence.isEmpty()) {
+                note.append("בתיעוד אין פורט Exynos מאומת ל-Android 11 או לטבלט Galaxy. ");
+            }
+        }
+        note.append("כל פורט חייב להתאים ל-build המדויק (offsets מתוך boot.img/קרנל של אותו "
+                + "build); פורט של מכשיר אחר עלול לגרום ל-kernel panic או bootloop. "
+                + "בדקו ב-Finder אילו פורטים מתועדים לדגם שלכם.");
+        return note.toString();
+    }
+
+    static String probe(Context context) {
+        StringBuilder text = new StringBuilder();
+        String kernel = kernel();
+        KernelVerdict verdict = checkKernel(kernel);
+        String exynos = exynosEvidence();
+        FutexState futex = futexPi();
+        boolean appInstalled = isUpstreamAppInstalled(context);
+        String manager = RootDetector.manager();
+
+        text.append("=== GhostLock (CVE-2026-43499) — בדיקת התאמה ===\n");
+        text.append("מכשיר: ").append(Build.MANUFACTURER).append(" ").append(Build.MODEL)
+                .append(" (").append(Build.DEVICE).append(")\n");
+        text.append("Android: ").append(Build.VERSION.RELEASE)
+                .append(" (SDK ").append(Build.VERSION.SDK_INT).append(")\n");
+        text.append("קרנל: ").append(kernel).append("\n");
+        text.append("ענף קרנל: ").append(verdict.branch).append("\n");
+        text.append("ABI: ").append(Device.primaryAbi()).append("\n");
+        text.append("Exynos: ").append(exynos.isEmpty()
+                ? "לא זוהה סימן (אינו שולל Exynos)" : "זוהה סימן (" + exynos + ")").append("\n");
+        text.append("CONFIG_FUTEX_PI: ").append(futex.detail).append("\n");
+        text.append("ashmem: ").append(new File("/dev/ashmem").exists()
+                ? "קיים" : "לא נמצא").append(" (מידע נלווה; אינו אישור תאימות)\n");
+        text.append("root קיים: ").append(manager.isEmpty()
+                ? "לא זוהה" : "כן (" + manager + ")").append("\n");
+        text.append("אפליקציית LSPrivilege (").append(APP_PACKAGE).append("): ")
+                .append(appInstalled ? "מותקנת" : "לא מותקנת").append("\n");
+        text.append("\nסטטוס קרנל [").append(verdict.status).append("]: ")
+                .append(verdict.reason).append("\n");
+        text.append("\nפורט ואפליקציה: ").append(portNote(exynos)).append("\n");
+        text.append("\nמסקנה: ").append(conclusion(verdict, futex)).append("\n");
+        return text.toString();
+    }
+
+    private static String conclusion(KernelVerdict verdict, FutexState futex) {
+        if ("patched".equals(verdict.status)) {
+            return "הקרנל נראה מתוקן — אין טעם להריץ GhostLock.";
+        }
+        if ("na".equals(verdict.status)) {
+            return "הקרנל מחוץ לטווח הפגיע — GhostLock לא רלוונטי.";
+        }
+        if ("disabled".equals(futex.status)) {
+            return "CONFIG_FUTEX_PI כבוי — המכשיר אינו פגיע ל-GhostLock.";
+        }
+        if (!"enabled".equals(futex.status)) {
+            return "אין די מידע כדי לקבוע פגיעוּת (CONFIG_FUTEX_PI או הקרנל אינם ודאיים). "
+                    + "אין להריץ שום payload.";
+        }
+        if ("likely".equals(verdict.status) || "unknown".equals(verdict.status)) {
+            return "התנאי CONFIG_FUTEX_PI=y מתקיים והקרנל אינו ברשימת המתוקנים המתועדת, "
+                    + "אבל זה לא מספיק: דרוש פורט/offsets ל-build המדויק. אין להריץ "
+                    + "בינארי של מכשיר אחר (סכנת kernel panic/bootloop).";
+        }
+        return "אין להסיק תאימות מהבדיקה הזו; דרוש פורט/offsets ל-build המדויק.";
+    }
+
+    static String guide() {
+        return "מדריך GhostLock (CVE-2026-43499)\n\n"
+                + "1. בדקו התאמה: לחצו \"בדיקת התאמה מלאה\" כאן, ואז \"חיפוש פורט ב-Finder\". "
+                + "הזינו דגם מדויק, Android, uname -r ו-SPL.\n\n"
+                + "2. אל תעבירו payload בין מכשירים: offsets חייבים להתאים ל-build המדויק. "
+                + "פורט שגוי עלול לגרום ל-kernel panic או bootloop. פורטים מתועדים קיימים "
+                + "למכשירים כמו Galaxy A17/A55/S26/Fold6 ועוד; אין בתיעוד פורט Exynos מאומת "
+                + "ל-Android 11 או לטבלט Galaxy.\n\n"
+                + "3. אם נמצא פורט/פרופיל ל-build שלכם:\n"
+                + "   • חלק מהפורטים דורשים מנהל KernelSU-family תואם (למשל late-load של ksud). "
+                + "התקינו רק מנהל שתואם לפורט ולמכשיר.\n"
+                + "   • אפליקציית LSPrivilege הרשמית (org.lsposed.lsprivilege) דורשת Android 12+ "
+                + "(minSdk 31) ופרופיל מתאים; ב-Android 11 היא לא תותקן. פורקים קהילתיים "
+                + "אינם מאומתים על ידינו.\n"
+                + "   • אם האפליקציה הרשמית מותקנת, \"פתיחת GhostLock App\" פותחת אותה. אחרת "
+                + "אפשר לפתוח את דף ההורדות מהסעיף.\n"
+                + "   • מסלול ADB upstream של NebuSec בונה preload.so ל-target מתוך CyberMeowfia "
+                + "וטוען אותו ב-LD_PRELOAD; הפקודות והמגבלות מתועדות ב-"
+                + "docs/cve-2026-43499-ghostlock.md. הוא אינו נבנה כאן ואינו מובטח לכל מכשיר.\n\n"
+                + "4. אחרי הרצה מוצלחת: root זמני בלבד, ונעלם ב-reboot. אין להתקין אפליקציה "
+                + "לא מאומתת שטוענת לתמיכה בלי לבדוק את המקור והפרופיל.\n\n"
+                + "5. פקודות אבחון ADB בקריאה בלבד זמינות בכפתור \"העתקת פקודות ADB\".";
+    }
+
+    private static String systemProperty(String name) {
+        Shell.Result result;
+        try {
+            result = Shell.run(new String[]{"getprop", name}, 3);
+        } catch (RuntimeException exc) {
+            return "";
+        }
+        if (!result.succeeded()) {
+            return "";
+        }
+        return result.output.trim();
+    }
+
+    private static String readText(String path) {
+        BufferedReader reader = null;
+        try {
+            reader = new BufferedReader(new FileReader(path));
+            StringBuilder text = new StringBuilder();
+            String line;
+            while ((line = reader.readLine()) != null) {
+                text.append(line).append('\n');
+            }
+            return text.toString();
+        } catch (Exception ignored) {
+            return "";
+        } finally {
+            if (reader != null) {
+                try {
+                    reader.close();
+                } catch (Exception ignored) {
+                    // Already closed.
+                }
+            }
+        }
+    }
+
+    private static String lower(String value) {
+        return value == null ? "" : value.toLowerCase(Locale.ROOT);
+    }
+}

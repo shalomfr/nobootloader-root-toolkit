@@ -12,6 +12,8 @@
         <!-- Unisoc-SU helpers: EngineerMode and the systools app that carries cli-pie. -->
         <package android:name="com.sprd.engineermode" />
         <package android:name="com.sammy.systools" />
+        <!-- Canonical GhostLock / LSPrivilege app (Android 12+ upstream), for the open button. -->
+        <package android:name="org.lsposed.lsprivilege" />
     </queries>
     <application
         android:allowBackup="false"

@@ -259,5 +259,130 @@ class AndroidRootFeatureTests(unittest.TestCase):
             "35074de50087b7f34dffb1252bd271eee5b59401933e757855bc89e473505b37", gradle)
 
 
+GHOSTLOCK_JAVA = JAVA_DIR / "GhostLock.java"
+
+
+class GhostLockFeatureTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.activity = (JAVA_DIR / "MainActivity.java").read_text(encoding="utf-8")
+        cls.ghost = GHOSTLOCK_JAVA.read_text(encoding="utf-8")
+        cls.manifest = MANIFEST.read_text(encoding="utf-8")
+        cls.android_readme = (ANDROID_APP.parent / "README.md").read_text(encoding="utf-8")
+        cls.app_readme = (APP_DIR / "README.md").read_text(encoding="utf-8")
+        cls.root_readme = (REPO_DIR / "README.md").read_text(encoding="utf-8")
+        cls.doc = (DOCS_DIR / "cve-2026-43499-ghostlock.md").read_text(encoding="utf-8")
+
+    def test_ghostlock_section_is_wired_into_the_activity(self):
+        for token in (
+            "addGhostLockSection",
+            "GhostLock.probe",
+            "GhostLock.checkKernel",
+            "GhostLock.guide",
+            "GhostLock.DIAGNOSTIC_COMMANDS",
+            "GhostLock.APP_RELEASES_URL",
+            "GhostLock.APP_PACKAGE",
+            "בדיקת התאמה מלאה",
+            "פתיחת GhostLock App",
+            "מדריך הרצה",
+            "העתקת פקודות ADB",
+            "חיפוש פורט ב-Finder",
+            "דף ההורדות",
+            "addOutputButtons(layout, ghostLockOutput)",
+            "refreshGhostLockSource",
+            "setGhostLockBusy",
+            "if (ghostLockBusy)",
+        ):
+            with self.subTest(token=token):
+                self.assertIn(token, self.activity)
+
+    def test_ghostlock_manifest_queries_only_the_canonical_upstream_package(self):
+        self.assertIn('<package android:name="org.lsposed.lsprivilege" />', self.manifest)
+        self.assertIn('static final String APP_PACKAGE = "org.lsposed.lsprivilege";', self.ghost)
+        self.assertNotIn("com.ghostlock.app", self.manifest)
+        self.assertNotIn("com.ghostlock.app", self.ghost)
+        self.assertNotIn("dev.busung.s25uroot", self.manifest)
+
+    def test_ghostlock_uses_documented_range_fixes_and_finder_status_tokens(self):
+        for token in (
+            "2.6.39",
+            "7.1",
+            'if ("6.1".equals(branch)) return 175;',
+            'if ("6.6".equals(branch)) return 140;',
+            'if ("6.12".equals(branch)) return 86;',
+            'if ("6.18".equals(branch)) return 27;',
+            'if ("7.0".equals(branch)) return 4;',
+            'new KernelVerdict("likely"',
+            'new KernelVerdict("patched"',
+            'new KernelVerdict("unknown"',
+            'new KernelVerdict("na"',
+            "CONFIG_FUTEX_PI=y",
+            "offsets",
+        ):
+            with self.subTest(token=token):
+                self.assertIn(token, self.ghost)
+
+    def test_ghostlock_reads_futex_pi_read_only_and_keeps_unknown_explicit(self):
+        for token in (
+            "/proc/config.gz",
+            "CONFIG_FUTEX_PI",
+            "CONFIG_FUTEX_PI is not set",
+            "new GZIPInputStream",
+            '"enabled"',
+            '"disabled"',
+            '"unknown"',
+            "SELinux",
+            "אין להריץ",
+            "kernel panic",
+            "bootloop",
+        ):
+            with self.subTest(token=token):
+                self.assertIn(token, self.ghost)
+
+    def test_ghostlock_section_has_no_payload_download_writer_or_runner(self):
+        for forbidden in (
+            "HttpURLConnection",
+            "java.net",
+            "FileOutputStream",
+            "setExecutable",
+            "chmod ",
+            "DexClassLoader",
+            "Runtime.getRuntime",
+            "GhostLock.run",
+            "GhostLock.execute",
+        ):
+            with self.subTest(forbidden=forbidden):
+                self.assertNotIn(forbidden, self.ghost)
+        self.assertIn('Shell.run(new String[]{"getprop", name}, 3)', self.ghost)
+
+    def test_ghostlock_docs_record_upstream_and_android_11_limits(self):
+        for token in (
+            "org.lsposed.lsprivilege",
+            "minSdk = 31",
+            "Android 12+",
+            "no verified Exynos port for Android 11",
+            "No exploit payload is bundled or downloaded",
+        ):
+            with self.subTest(doc=token):
+                self.assertIn(token, self.android_readme)
+        for text in (self.app_readme, self.root_readme, self.doc):
+            with self.subTest(text=text[:40]):
+                self.assertIn("CVE-2026-43499", text)
+        self.assertIn("org.lsposed.lsprivilege", self.doc)
+        self.assertIn("אין פורט Exynos מאומת ל-Android 11", self.doc)
+        self.assertIn("אין פורט Exynos מאומת ל-Android 11", self.root_readme)
+
+    def test_ghostlock_guide_does_not_claim_universal_support(self):
+        for token in (
+            "אין בתיעוד פורט Exynos מאומת",
+            "minSdk 31",
+            "bootloop",
+            "אינו נבנה כאן",
+            "root זמני בלבד",
+        ):
+            with self.subTest(token=token):
+                self.assertIn(token, self.ghost)
+
+
 if __name__ == "__main__":
     unittest.main()

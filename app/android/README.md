@@ -3,7 +3,7 @@
 A companion for on-device, user-authorized diagnostics and for browsing the
 repository's documented tool catalog from the phone itself.
 
-## Scope (v0.5)
+## Scope (v0.6)
 
 - Display device/build information: manufacturer, model, codename, Android,
   SDK, security patch, SoC (API 31+), kernel, ABI, build ID.
@@ -23,6 +23,11 @@ repository's documented tool catalog from the phone itself.
   compatibility checks, EngineerMode/dialer shortcuts, a direct TCP client for
   the EngineerMode reverse shell, and the pinned `unisoc-su.sh` + `cli-pie`
   root client (see below).
+- Run read-only **GhostLock (CVE-2026-43499)** triage (kernel range/fixed
+  releases, Exynos signal, `CONFIG_FUTEX_PI` when `/proc/config.gz` is
+  readable, ABI/root/upstream-app status) and open the canonical installed
+  GhostLock/LSPrivilege app. It does not bundle, download, or run an exploit
+  payload (see below).
 - Clearly report unavailable permissions instead of attempting hidden privilege
   escalation.
 
@@ -30,7 +35,7 @@ repository's documented tool catalog from the phone itself.
 
 The UI runs right-to-left and all labels and messages are Hebrew; protocol
 strings (commands, prompts, and `cli-pie` text) stay in English where required.
-Both root sections share:
+All action sections (MTK-SU, Unisoc-SU and GhostLock) share:
 
 - **העתקת פלט (Copy output)** copies that section's output, or reports that
   there is nothing to copy; **ניקוי פלט (Clear output)** empties it.
@@ -161,6 +166,75 @@ Limits worth knowing:
 - The app does not bundle `com.sammy.systools`; install the upstream helper
   from the Skorpion96/unisoc-su repository yourself.
 
+## GhostLock (CVE-2026-43499)
+
+The **GhostLock (CVE-2026-43499)** section is a read-only triage and hand-off
+screen, not a universal exploit runner. GhostLock is a futex-PI
+use-after-free in `kernel/locking/rtmutex.c` (`remove_waiter`) with documented
+vulnerable range Linux 2.6.39–7.1 when `CONFIG_FUTEX_PI=y`. Every port needs
+offsets from the exact build (`boot.img`/kernel); a wrong port can cause a
+kernel panic or bootloop. Ports are probabilistic and the result is
+temporary root that disappears on reboot.
+
+**בדיקת התאמה מלאה (Full compatibility check)** runs on a background thread and
+reports:
+
+- model, Android release/SDK, full kernel string (`uname -r`/`os.version`),
+  kernel branch and ABI;
+- kernel status using the same rule as `docs/finder-engine.js`: patched at
+  `6.1.175`, `6.6.140`, `6.12.86`, `6.18.27`, `7.0.4`; below those fixes it is
+  "likely" only when `CONFIG_FUTEX_PI=y`; branches without a documented fix
+  stay "unknown" (possibly vulnerable, port required); kernels older than
+  2.6.39 are out of range;
+- best-effort Exynos evidence from `Build.SOC_*` (API 31+), hardware/board
+  names, `ro.board.platform`, `ro.hardware`, `ro.soc.*` and `/proc/cpuinfo`;
+  no signal is not proof of another SoC;
+- `CONFIG_FUTEX_PI` read directly from `/proc/config.gz` when the kernel
+  exposes it and SELinux allows the read. Missing/unreadable config is
+  reported as unknown (`/proc/config.gz` absent, blocked or without the
+  option);
+- `/dev/ashmem` presence (informational only), an existing root manager, and
+  whether the canonical app package is installed.
+
+The check never proves device support. The output explicitly says when the
+exact port is missing and that a payload from another device must not be used.
+
+Other controls:
+
+- **פתיחת GhostLock App** opens the canonical upstream package
+  `org.lsposed.lsprivilege` (LSPrivilege, formerly YuKongA/ghostlock-app) only
+  when it is already installed. If it is not installed, a dialog explains the
+  requirement and offers **דף ההורדות** (the upstream releases page). The
+  package is declared in the manifest's `<queries>` block so the lookup works
+  on Android 11+. No other package name is launched.
+- **מדריך הרצה** shows the steps and limits in-app. **העתקת פקודות ADB** copies
+  read-only diagnostics:
+  `uname -r`, `getprop ro.build.version.security_patch`,
+  `getprop ro.product.device`, `getprop ro.board.platform`,
+  `getprop ro.hardware`, `zcat /proc/config.gz | grep CONFIG_FUTEX_PI` and
+  `ls -l /dev/ashmem`.
+- **חיפוש פורט ב-Finder** opens the Finder with this device's known build
+  fields; **דף ההורדות** opens upstream releases.
+- Output is shown in a selectable monospace area with the shared copy/clear
+  buttons, and the relevant buttons are disabled while the check runs.
+
+Limits worth knowing:
+
+- **Android 11**: the official LSPrivilege app declares `minSdk = 31`
+  (Android 12+), so it cannot be installed on Android 11. The catalog/docs here
+  contain **no verified Exynos port for Android 11 or Galaxy tablets**; a
+  matching build-specific port/profile must be found or built before running
+  anything. Community forks are not treated as verified and are not launched.
+- **No exploit payload is bundled or downloaded.** The section adds no `.so`,
+  ELF, APK, shell script or download URL for a GhostLock payload; its only
+  source/status line states that triage is read-only and the upstream app is
+  optional. The upstream NebuSec build/ADB path stays a documented manual
+  workflow in [`docs/cve-2026-43499-ghostlock.md`](../../docs/cve-2026-43499-ghostlock.md).
+- Newer Samsung devices need a port matched to their own build; existing
+  community ports (e.g. Galaxy A17, A55, S26, Z Fold6) do not transfer between
+  kernels/builds.
+- The triage runs read-only and never requests root by itself.
+
 ## Tool catalog
 
 `app/src/main/assets/tools.json` (schema 1) is descriptive metadata only: it
@@ -233,8 +307,10 @@ requests root. The MTK-SU and Unisoc-SU sections request it only when you press
 their buttons: mtk-su runs on MediaTek hardware it recognises (Android 9 or
 older), and the Unisoc-SU section only talks to a reverse shell you started
 yourself in EngineerMode (Android 13 or older). Root lasts until the process or
-connection ends and disappears on reboot. Other documented workflows (the
-Qualcomm/Mali drivers, PC-assisted chains) remain catalog entries only.
+connection ends and disappears on reboot. The GhostLock section never obtains
+root itself: it only inspects build/kernel facts and opens an already installed
+canonical upstream app. Other documented workflows (the Qualcomm/Mali drivers,
+PC-assisted chains) remain catalog entries only.
 
 A catalog entry is not proof of compatibility. Always confirm the exact build
 (`uname -r`, model, SPL) in the Finder and the upstream README before running

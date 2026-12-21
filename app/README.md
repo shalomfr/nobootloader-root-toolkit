@@ -13,7 +13,7 @@ metadata report, it discovers boot-related partitions from `/dev/block/by-name`
 and summarizes the security posture (SELinux, verified boot, bootloader lock
 state) using read-only commands only.
 
-The Android companion (v0.5.0) also ships a descriptive catalog of the 14
+The Android companion (v0.6.0) also ships a descriptive catalog of the 14
 documented tools, sorted by whether they run fully on-device, partially
 (port/app exists while the official chain needs ADB), or only with a PC. The
 catalog itself bundles no exploit code and links to upstream repositories and
@@ -27,9 +27,13 @@ opens EngineerMode (explicit main activity, its launcher intent, or the copied
 `am start` command over ADB/shell) or its dialer code, connects to the EngineerMode reverse
 shell on `127.0.0.1:1234`, runs the pinned upstream `unisoc-su.sh` (verified by
 SHA-256) and forwards commands to the `cli-pie` cmd_services root client. The
-EngineerMode preparation steps stay manual. The module runs from Android 4.2
-(API 17) and falls back to explicit `unknown` values for build fields that
-older releases do not expose.
+EngineerMode preparation steps stay manual. Its **GhostLock (CVE-2026-43499)**
+section performs read-only kernel/Exynos/`CONFIG_FUTEX_PI` triage and can open
+the canonical installed LSPrivilege app (`org.lsposed.lsprivilege`); it bundles
+or downloads no GhostLock exploit, and no verified Exynos port exists in the
+docs for Android 11. The module runs from Android 4.2 (API 17) and falls back
+to explicit `unknown` values for build fields that older releases do not
+expose.
 
 ## Initial goals
 
@@ -64,7 +68,10 @@ older releases do not expose.
   from pinned upstream sources and checks by SHA-256: the `mtk-su` binary
   (fetched on demand or staged by the opt-in offline build) and the
   `unisoc-su.sh` script (fetched on demand). Neither is committed to the
-  repository, and nothing runs without the user pressing a button.
+  repository, and nothing runs without the user pressing a button. The
+  GhostLock section runs no payload at all: it only reads build/kernel facts
+  and may open the canonical LSPrivilege package (`org.lsposed.lsprivilege`)
+  when the user has already installed it.
 
 ## Actual layout
 
@@ -83,10 +90,11 @@ app/
       src/main/AndroidManifest.xml
       src/main/assets/tools.json   # 14 documented tools, metadata only
       src/main/java/org/nobootloader/roottoolkit/
-        MainActivity.java          # diagnostics, catalog, MTK-SU and Unisoc-SU sections
+        MainActivity.java          # diagnostics, catalog, MTK-SU, Unisoc-SU and GhostLock sections
         Device.java                # ABI fallback + MediaTek/Unisoc detection
         Shell.java                 # process runner with a timeout
         RootDetector.java          # existing root manager detection
+        GhostLock.java             # read-only CVE-2026-43499 triage + upstream app hand-off
         MtkSuProvider.java         # pinned mtk-su archive download / offline asset
         MtkSuRunner.java           # mtk-su compatibility and -c runner
         UnisocSuRunner.java        # unisoc-su compatibility + pinned script
