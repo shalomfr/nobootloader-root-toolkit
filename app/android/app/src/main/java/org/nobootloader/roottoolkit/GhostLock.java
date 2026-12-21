@@ -72,6 +72,12 @@ final class GhostLock {
             sb.append("adb shell cp /sdcard/kernelsu.ko /data/local/tmp/kernelsu.ko\n");
             sb.append("adb shell insmod /data/local/tmp/kernelsu.ko");
         }
+        if (StaticSu.isStaged()) {
+            sb.append("\n\n# הגדרת su סטטי (אחרי השגת root זמני):\n");
+            sb.append("adb shell chmod 6755 ").append(StaticSu.TARGET_PATH).append("\n");
+            sb.append("adb shell export PATH=$PATH:").append(new java.io.File(StaticSu.TARGET_PATH).getParent()).append("\n");
+            sb.append("adb shell su");
+        }
         return sb.toString();
     }
 
