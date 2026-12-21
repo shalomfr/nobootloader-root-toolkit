@@ -71,9 +71,9 @@ final class UnisocShell {
             } catch (Exception ignored) {
                 // Nothing to clean up beyond the failed candidate.
             }
-            return new Result(false, "Cannot connect to 127.0.0.1:" + port + " ("
-                    + exc.getMessage() + ").\nStart the reverse shell in EngineerMode's "
-                    + "Adb shell activity first; the listener command can be copied above.");
+            return new Result(false, "לא ניתן להתחבר ל-127.0.0.1:" + port + " ("
+                    + exc.getMessage() + ").\nהפעילו קודם את ה-reverse shell במסך "
+                    + "ה-Adb shell של EngineerMode; פקודת המאזין אפשר להעתיק למעלה.");
         }
         synchronized (rxLock) {
             rx.setLength(0);
@@ -84,7 +84,7 @@ final class UnisocShell {
             out = candidate.getOutputStream();
         } catch (Exception exc) {
             closeLocked();
-            return new Result(false, "Cannot open the socket stream: " + exc);
+            return new Result(false, "לא ניתן לפתוח את זרם ה-socket: " + exc);
         }
         startReader(candidate);
 
@@ -93,19 +93,19 @@ final class UnisocShell {
             return new Result(true, check.output);
         }
         closeLocked();
-        return new Result(false, "127.0.0.1:" + port + " answered, but not as the EngineerMode "
-                + "system shell (expected SELinux domain " + EXPECTED_DOMAIN + "):\n"
+        return new Result(false, "127.0.0.1:" + port + " ענה, אבל לא כ-system shell של "
+                + "EngineerMode (נדרש תחום SELinux " + EXPECTED_DOMAIN + "):\n"
                 + trimNewlines(check.output));
     }
 
     /** Runs one command in the system shell. */
     synchronized Result command(String command, int timeoutMs) {
         if (!isConnected()) {
-            return new Result(false, "Not connected to the EngineerMode system shell.");
+            return new Result(false, "לא מחובר ל-system shell של EngineerMode.");
         }
         if (rootMode) {
-            return new Result(false, "The cmd_skt root client is active; commands go through "
-                    + "the root protocol or exit it first.");
+            return new Result(false, "לקוח ה-root של cmd_skt פעיל; הפקודות עוברות "
+                    + "דרך פרוטוקול ה-root או שיש לצאת ממנו קודם.");
         }
         return commandLocked(command, timeoutMs);
     }
@@ -120,13 +120,13 @@ final class UnisocShell {
             out.write(line.getBytes("UTF-8"));
             out.flush();
         } catch (Exception exc) {
-            return new Result(false, "Write to the system shell failed: " + exc);
+            return new Result(false, "הכתיבה ל-system shell נכשלה: " + exc);
         }
         String text = awaitTokenLocked(endToken, timeoutMs);
         if (text == null) {
             String partial = trimNewlines(drainLocked());
-            return new Result(false, "Timed out after " + (timeoutMs / 1000)
-                    + "s waiting for the system shell."
+            return new Result(false, "פג הזמן לאחר " + (timeoutMs / 1000)
+                    + " שניות בהמתנה ל-system shell."
                     + (partial.isEmpty() ? "" : "\n" + partial));
         }
         String normalized = text.replace("\r\n", "\n");
@@ -149,18 +149,18 @@ final class UnisocShell {
      */
     synchronized Result enterRoot(String scriptText, int timeoutMs) {
         if (!isConnected()) {
-            return new Result(false, "Not connected to the EngineerMode system shell.");
+            return new Result(false, "לא מחובר ל-system shell של EngineerMode.");
         }
         if (rootMode) {
-            return new Result(false, "The cmd_skt root client is already active.");
+            return new Result(false, "לקוח ה-root של cmd_skt כבר פעיל.");
         }
         if (scriptText == null || scriptText.isEmpty()) {
-            return new Result(false, "No script text to run.");
+            return new Result(false, "אין טקסט סקריפט להרצה.");
         }
         Result downloadDir = commandLocked("mkdir -p /sdcard/Download", 6000);
         if (!downloadDir.ok) {
-            return new Result(false, "Could not prepare /sdcard/Download (cli-pie writes "
-                    + "/sdcard/Download/result):\n" + downloadDir.output);
+            return new Result(false, "לא ניתן להכין את /sdcard/Download (cli-pie כותב "
+                    + "ל-/sdcard/Download/result):\n" + downloadDir.output);
         }
 
         String token = "__RT_SCRIPT_EOF_" + System.currentTimeMillis() + "__";
@@ -174,7 +174,7 @@ final class UnisocShell {
             out.write(payload.getBytes("UTF-8"));
             out.flush();
         } catch (Exception exc) {
-            return new Result(false, "Uploading unisoc-su.sh failed: " + exc);
+            return new Result(false, "העלאת unisoc-su.sh נכשלה: " + exc);
         }
 
         Result size = commandLocked("wc -c < /sdcard/unisoc-su.sh", 8000);
@@ -186,8 +186,8 @@ final class UnisocShell {
         }
         int actual = firstInteger(size.output);
         if (!size.ok || actual != expected) {
-            return new Result(false, "Uploaded script size mismatch (expected " + expected
-                    + " bytes, got " + (actual < 0 ? "?" : String.valueOf(actual)) + "):\n"
+            return new Result(false, "אי-התאמה בגודל הסקריפט שהועלה (צפוי " + expected
+                    + " בייט, התקבל " + (actual < 0 ? "?" : String.valueOf(actual)) + "):\n"
                     + size.output);
         }
 
@@ -196,7 +196,7 @@ final class UnisocShell {
             out.write("sh /sdcard/unisoc-su.sh\n".getBytes("UTF-8"));
             out.flush();
         } catch (Exception exc) {
-            return new Result(false, "Starting unisoc-su.sh failed: " + exc);
+            return new Result(false, "הפעלת unisoc-su.sh נכשלה: " + exc);
         }
 
         long deadline = System.currentTimeMillis() + timeoutMs;
@@ -216,20 +216,20 @@ final class UnisocShell {
                 }
                 if (eof || socket == null || socket.isClosed()) {
                     rx.setLength(0);
-                    return new Result(false, "Connection closed while starting cli-pie.\n"
+                    return new Result(false, "החיבור נסגר בזמן הפעלת cli-pie.\n"
                             + trimNewlines(text));
                 }
                 long remaining = deadline - System.currentTimeMillis();
                 if (remaining <= 0) {
                     rx.setLength(0);
-                    return new Result(false, "Timed out waiting for cli-pie's prompt.\n"
+                    return new Result(false, "פג הזמן בהמתנה להנחיה של cli-pie.\n"
                             + trimNewlines(text));
                 }
                 try {
                     rxLock.wait(remaining);
                 } catch (InterruptedException exc) {
                     Thread.currentThread().interrupt();
-                    return new Result(false, "Interrupted while starting cli-pie.");
+                    return new Result(false, "ההרצה הופסקה בזמן הפעלת cli-pie.");
                 }
             }
         }
@@ -238,15 +238,15 @@ final class UnisocShell {
     /** Sends one command line to the cli-pie client and returns the server response. */
     synchronized Result rootCommand(String command, int timeoutMs) {
         if (!isConnected()) {
-            return new Result(false, "Not connected to the EngineerMode system shell.");
+            return new Result(false, "לא מחובר ל-system shell של EngineerMode.");
         }
         if (!rootMode) {
-            return new Result(false, "The cmd_skt root client is not active; press "
-                    + "Enter root shell first.");
+            return new Result(false, "לקוח ה-root של cmd_skt אינו פעיל; לחצו קודם "
+                    + "על 'כניסה ל-root shell'.");
         }
         String cmd = command == null ? "" : command.trim();
         if (cmd.isEmpty()) {
-            return new Result(false, "Enter a command first.");
+            return new Result(false, "הזינו פקודה קודם.");
         }
         int bytes;
         try {
@@ -255,8 +255,8 @@ final class UnisocShell {
             bytes = cmd.length();
         }
         if (bytes > MAX_ROOT_COMMAND_BYTES) {
-            return new Result(false, "cli-pie reads one line of at most 255 bytes with fgets; "
-                    + "this command is " + bytes + " bytes. Shorten it.");
+            return new Result(false, "cli-pie קורא שורה אחת של עד 255 בייט עם fgets; "
+                    + "הפקודה הזו באורך " + bytes + " בייט. קצרו אותה.");
         }
         if ("exit".equals(cmd)) {
             return exitRoot(timeoutMs);
@@ -266,7 +266,7 @@ final class UnisocShell {
             out.write((cmd + "\n").getBytes("UTF-8"));
             out.flush();
         } catch (Exception exc) {
-            return new Result(false, "Write to cli-pie failed: " + exc);
+            return new Result(false, "הכתיבה ל-cli-pie נכשלה: " + exc);
         }
 
         long deadline = System.currentTimeMillis() + timeoutMs;
@@ -292,24 +292,24 @@ final class UnisocShell {
                 if (raw.contains("Exiting client.")) {
                     rootMode = false;
                     rx.setLength(0);
-                    return new Result(true, "cli-pie exited.");
+                    return new Result(true, "cli-pie יצא.");
                 }
                 if (eof || socket == null || socket.isClosed()) {
                     rootMode = false;
                     rx.setLength(0);
-                    return new Result(false, "Connection closed by cli-pie.\n" + trimNewlines(raw));
+                    return new Result(false, "החיבור נסגר על ידי cli-pie.\n" + trimNewlines(raw));
                 }
                 long remaining = deadline - System.currentTimeMillis();
                 if (remaining <= 0) {
                     rx.setLength(0);
-                    return new Result(false, "Timed out after " + (timeoutMs / 1000)
-                            + "s waiting for cli-pie.\n" + trimNewlines(raw));
+                    return new Result(false, "פג הזמן לאחר " + (timeoutMs / 1000)
+                            + " שניות בהמתנה ל-cli-pie.\n" + trimNewlines(raw));
                 }
                 try {
                     rxLock.wait(remaining);
                 } catch (InterruptedException exc) {
                     Thread.currentThread().interrupt();
-                    return new Result(false, "Interrupted while waiting for cli-pie.");
+                    return new Result(false, "ההרצה הופסקה בזמן ההמתנה ל-cli-pie.");
                 }
             }
         }
@@ -319,10 +319,10 @@ final class UnisocShell {
     synchronized Result exitRoot(int timeoutMs) {
         if (!isConnected()) {
             rootMode = false;
-            return new Result(false, "Not connected to the EngineerMode system shell.");
+            return new Result(false, "לא מחובר ל-system shell של EngineerMode.");
         }
         if (!rootMode) {
-            return new Result(false, "The cmd_skt root client is not active.");
+            return new Result(false, "לקוח ה-root של cmd_skt אינו פעיל.");
         }
         drainLocked();
         try {
@@ -330,17 +330,17 @@ final class UnisocShell {
             out.flush();
         } catch (Exception exc) {
             rootMode = false;
-            return new Result(false, "Write to cli-pie failed: " + exc);
+            return new Result(false, "הכתיבה ל-cli-pie נכשלה: " + exc);
         }
         long deadline = System.currentTimeMillis() + Math.min(timeoutMs, 5000);
         boolean sawExit = awaitTextLocked("Exiting client.", deadline);
         rootMode = false;
         Result sync = commandLocked("echo ready", Math.max(timeoutMs, 4000));
         if (!sawExit && !sync.ok) {
-            return new Result(false, "cli-pie did not confirm exit; the shell may be gone.\n"
+            return new Result(false, "cli-pie לא אישר יציאה; ייתכן שה-shell נעלם.\n"
                     + sync.output);
         }
-        return new Result(true, "Exited cli-pie; back to the system shell.");
+        return new Result(true, "יצאנו מ-cli-pie; חזרנו ל-system shell.");
     }
 
     synchronized void close() {

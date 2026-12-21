@@ -210,6 +210,17 @@ class AndroidRootFeatureTests(unittest.TestCase):
         self.assertIn("d862639979134b76a93248afe98f301a4b61e1d4", doc)
         self.assertIn("com.sammy.systools", doc)
 
+    def test_android_ui_is_hebrew_and_rtl(self):
+        manifest = MANIFEST.read_text(encoding="utf-8")
+        self.assertIn('android:supportsRtl="true"', manifest)
+        self.assertIn('android:label="ערכת כלי Root"', manifest)
+        activity = (JAVA_DIR / "MainActivity.java").read_text(encoding="utf-8")
+        self.assertIn("View.LAYOUT_DIRECTION_RTL", activity)
+        for label in ("גישת root (MTK-SU)", "גישת root (Unisoc-SU)", "בדיקת תאימות",
+                      "שיתוף דוח JSON", "פתיחת EngineerMode", "יציאה מ-root shell"):
+            self.assertIn(label, activity)
+        self.assertIn("קטלוג בלבד", CATALOG.read_text(encoding="utf-8"))
+
     def test_offline_bundling_is_opt_in_and_checksummed(self):
         gradle = BUILD_GRADLE.read_text(encoding="utf-8")
         self.assertIn("bundleMtkSu", gradle)

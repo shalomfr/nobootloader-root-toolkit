@@ -61,14 +61,14 @@ final class MtkSuProvider {
             return "";
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            return "Android 10 and newer refuse to execute files written to app storage, "
-                    + "and mtk-su only targets Android 9 and older. Use a terminal app or "
-                    + "ADB on the affected device instead.";
+            return "Android 10 ומעלה מסרבות להריץ קבצים שנכתבו לאחסון האפליקציה, "
+                    + "ו-mtk-su מיועד רק ל-Android 9 ומטה. השתמשו באפליקציית טרמינל "
+                    + "או ב-ADB במכשיר הפגיע במקום.";
         }
         String entry = entryForAbi(Device.primaryAbi());
         if (entry == null) {
-            return "No mtk-su build for ABI " + Device.primaryAbi()
-                    + " (upstream ships arm and arm64 only).";
+            return "אין build של mtk-su ל-ABI " + Device.primaryAbi()
+                    + " (במקור יש רק arm ו-arm64).";
         }
         String asset = assetForAbi(Device.primaryAbi());
         if (asset != null && hasAsset(context, asset)) {
@@ -79,19 +79,18 @@ final class MtkSuProvider {
             download(ARCHIVE_URL, archive);
             String actual = sha256(archive);
             if (!ARCHIVE_SHA256.equalsIgnoreCase(actual)) {
-                return "Checksum mismatch for the downloaded archive, nothing was run.\n"
-                        + "Expected " + ARCHIVE_SHA256 + "\n"
-                        + "Got      " + actual;
+                return "אי-התאמה ב-checksum של הארכיון שהורד; דבר לא הורץ.\n"
+                        + "צפוי: " + ARCHIVE_SHA256 + "\nהתקבל: " + actual;
             }
             extract(archive, entry, binary);
             if (!binary.setExecutable(true, false)) {
                 binary.delete();
-                return "Extracted mtk-su but could not mark it executable.";
+                return "חולץ mtk-su אבל לא ניתן לסמן אותו כהרצת פקודה.";
             }
             return "";
         } catch (Exception exc) {
             binary.delete();
-            return "Could not prepare mtk-su: " + exc;
+            return "לא ניתן להכין את mtk-su: " + exc;
         } finally {
             archive.delete();
         }
@@ -145,12 +144,12 @@ final class MtkSuProvider {
             copy(input, output);
             if (!target.setExecutable(true, false)) {
                 target.delete();
-                return "Extracted the bundled mtk-su but could not mark it executable.";
+                return "חולץ mtk-su המוצמד אבל לא ניתן לסמן אותו כהרצת פקודה.";
             }
             return "";
         } catch (Exception exc) {
             target.delete();
-            return "Could not extract the bundled mtk-su: " + exc;
+            return "לא ניתן לחלץ את mtk-su המוצמד: " + exc;
         } finally {
             closeQuietly(input);
             closeQuietly(output);
@@ -168,7 +167,7 @@ final class MtkSuProvider {
         try {
             int status = connection.getResponseCode();
             if (status != HttpURLConnection.HTTP_OK) {
-                throw new IOException("HTTP " + status + " from " + url);
+                throw new IOException("HTTP " + status + " מהכתובת " + url);
             }
             input = connection.getInputStream();
             output = new FileOutputStream(target);
@@ -209,7 +208,7 @@ final class MtkSuProvider {
         try {
             ZipEntry entry = zip.getEntry(entryName);
             if (entry == null) {
-                throw new IOException("Archive has no " + entryName);
+                throw new IOException("בארכיון אין " + entryName);
             }
             input = zip.getInputStream(entry);
             output = new FileOutputStream(target);

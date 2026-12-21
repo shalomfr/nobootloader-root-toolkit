@@ -48,7 +48,7 @@ final class Device {
             return "hardware=" + Build.HARDWARE + " board=" + Build.BOARD;
         }
         if (lower(readText("/proc/cpuinfo")).contains("mediatek")) {
-            return "/proc/cpuinfo mentions MediaTek";
+            return "/proc/cpuinfo מזכיר MediaTek";
         }
         return "";
     }

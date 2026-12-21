@@ -37,7 +37,7 @@ final class Shell {
         try {
             process = new ProcessBuilder(command).redirectErrorStream(true).start();
         } catch (IOException exc) {
-            return new Result(-1, "Cannot start " + command[0] + ": " + exc.getMessage(), false);
+            return new Result(-1, "לא ניתן להפעיל את " + command[0] + ": " + exc.getMessage(), false);
         }
 
         StringBuilder output = new StringBuilder();

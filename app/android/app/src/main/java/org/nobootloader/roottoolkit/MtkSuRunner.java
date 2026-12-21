@@ -22,12 +22,12 @@ final class MtkSuRunner {
     static String compatibility() {
         String evidence = Device.mediatekEvidence();
         if (evidence.isEmpty()) {
-            return "No MediaTek signal on this device, so mtk-su does not apply.";
+            return "אין סימן ל-MediaTek במכשיר הזה, ולכן mtk-su לא רלוונטי.";
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            return "MediaTek detected (" + evidence + "), but this is Android 10 or newer. "
-                    + "mtk-su targets Android 9 and older, and Android 10+ also blocks "
-                    + "executing binaries from app storage.";
+            return "זוהה MediaTek (" + evidence + "), אבל זו Android 10 או חדשה יותר. "
+                    + "mtk-su מיועד ל-Android 9 ומטה, ו-Android 10+ גם חוסם הרצת "
+                    + "בינאריים מאחסון האפליקציה.";
         }
         return "";
     }

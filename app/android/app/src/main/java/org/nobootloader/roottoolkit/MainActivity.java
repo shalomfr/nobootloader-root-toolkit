@@ -79,11 +79,12 @@ public final class MainActivity extends Activity {
         ScrollView scroll = new ScrollView(this);
         LinearLayout layout = new LinearLayout(this);
         layout.setOrientation(LinearLayout.VERTICAL);
+        layout.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
         int pad = (int) (20 * getResources().getDisplayMetrics().density);
         layout.setPadding(pad, pad, pad, pad);
 
         TextView title = new TextView(this);
-        title.setText("Root Toolkit Companion");
+        title.setText("ערכת כלי Root – מלווה למכשיר");
         title.setTextSize(24);
         layout.addView(title);
 
@@ -97,7 +98,7 @@ public final class MainActivity extends Activity {
         addUnisocSection(layout, pad);
 
         TextView catalogTitle = new TextView(this);
-        catalogTitle.setText("On-device tool catalog");
+        catalogTitle.setText("קטלוג הכלים במכשיר");
         catalogTitle.setTextSize(20);
         layout.addView(catalogTitle);
 
@@ -107,16 +108,15 @@ public final class MainActivity extends Activity {
         layout.addView(toolCount);
 
         TextView catalogHint = new TextView(this);
-        catalogHint.setText("The catalog is descriptive and ships no exploit code or binaries. "
-                + "The MTK-SU and Unisoc-SU sections above fetch their pinned upstream "
-                + "components only when you ask. Confirm any other tool with the Finder "
-                + "before running it.");
+        catalogHint.setText("הקטלוג תיאורי בלבד ואינו מכיל קוד ניצול או בינאריים. "
+                + "הסעיפים MTK-SU ו-Unisoc-SU שלמעלה מורידים את הרכיבים המוצמדים "
+                + "מהמקור רק כשאתם מבקשים. את כל כלי אחר אשרו ב-Finder לפני הרצה.");
         catalogHint.setTextSize(13);
         catalogHint.setPadding(0, 0, 0, pad / 2);
         layout.addView(catalogHint);
 
         showPc = new CheckBox(this);
-        showPc.setText("Show PC-assisted tools too");
+        showPc.setText("הצג גם כלים שדורשים מחשב");
         showPc.setOnCheckedChangeListener((buttonView, isChecked) -> renderTools());
         layout.addView(showPc);
 
@@ -125,17 +125,17 @@ public final class MainActivity extends Activity {
         layout.addView(toolList);
 
         Button share = new Button(this);
-        share.setText("Share JSON report");
+        share.setText("שיתוף דוח JSON");
         share.setOnClickListener(v -> shareReport());
         layout.addView(share);
 
         Button finder = new Button(this);
-        finder.setText("Open in Finder");
+        finder.setText("פתיחה ב-Finder");
         finder.setOnClickListener(v -> openFinder());
         layout.addView(finder);
 
         Button copy = new Button(this);
-        copy.setText("Copy Finder link");
+        copy.setText("העתקת קישור ל-Finder");
         copy.setOnClickListener(v -> copyFinderLink());
         layout.addView(copy);
 
@@ -168,7 +168,7 @@ public final class MainActivity extends Activity {
         }
         if (shown == 0) {
             TextView empty = new TextView(this);
-            empty.setText("No tools match the current filter.");
+            empty.setText("אין כלים שתואמים לסינון הנוכחי.");
             toolList.addView(empty);
         }
         updateToolCount();
@@ -181,14 +181,15 @@ public final class MainActivity extends Activity {
         int full = ToolCatalog.count(tools, "yes");
         int partial = ToolCatalog.count(tools, "partial");
         int pc = ToolCatalog.count(tools, "no");
-        toolCount.setText(full + " fully on-device  ·  " + partial + " partial  ·  "
-                + pc + " PC-assisted  ·  " + tools.size() + " documented");
+        toolCount.setText(full + " רצים במלואם במכשיר  ·  " + partial + " חלקית  ·  "
+                + pc + " בעזרת מחשב  ·  " + tools.size() + " כלים מתועדים");
     }
 
     private void showTool(Tool tool) {
         int pad = (int) (20 * getResources().getDisplayMetrics().density);
         LinearLayout content = new LinearLayout(this);
         content.setOrientation(LinearLayout.VERTICAL);
+        content.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
         content.setPadding(pad, pad, pad, 0);
 
         TextView body = new TextView(this);
@@ -204,12 +205,12 @@ public final class MainActivity extends Activity {
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setPadding(0, pad / 2, 0, 0);
-        addDialogButton(row, "Upstream", v -> openUrl(tool.repoUrl));
-        addDialogButton(row, "Docs", v -> openUrl(tool.docsUrl));
+        addDialogButton(row, "מאגר המקור", v -> openUrl(tool.repoUrl));
+        addDialogButton(row, "תיעוד", v -> openUrl(tool.docsUrl));
         if (!tool.packageName.isEmpty() && isInstalled(tool.packageName)) {
-            addDialogButton(row, "Open app", v -> openPackage(tool.packageName));
+            addDialogButton(row, "פתיחת האפליקציה", v -> openPackage(tool.packageName));
         }
-        addDialogButton(row, "Close", v -> {
+        addDialogButton(row, "סגירה", v -> {
             if (holder[0] != null) {
                 holder[0].dismiss();
             }
@@ -235,40 +236,39 @@ public final class MainActivity extends Activity {
 
     private void addRootSection(LinearLayout layout, int pad) {
         TextView title = new TextView(this);
-        title.setText("Root access (MTK-SU)");
+        title.setText("גישת root (MTK-SU)");
         title.setTextSize(20);
         title.setPadding(0, pad, 0, pad / 2);
         layout.addView(title);
 
         TextView hint = new TextView(this);
-        hint.setText("Temporary root for MediaTek devices on Android 9 or older. The app "
-                + "verifies the pinned mtk-su r20 archive by SHA-256 and runs it only when "
-                + "you press a button. Root lasts until the process ends and is lost on "
-                + "reboot; no SU manager is installed.");
+        hint.setText("root זמני למכשירי MediaTek עם Android 9 ומטה. האפליקציה מאמתת את "
+                + "ארכיון mtk-su r20 המוצמד לפי SHA-256 ומריצה אותו רק בלחיצה על כפתור. "
+                + "ה-root נמשך עד סיום התהליך ונעלם ב-reboot; לא מותקן מנהל SU.");
         hint.setTextSize(13);
         layout.addView(hint);
 
         rootStatus = new TextView(this);
         rootStatus.setTextSize(14);
-        rootStatus.setText("Press \"Check compatibility\" to inspect this device.");
+        rootStatus.setText("לחצו על 'בדיקת תאימות' כדי לבדוק את המכשיר.");
         rootStatus.setPadding(0, pad / 2, 0, pad / 2);
         layout.addView(rootStatus);
 
         Button check = new Button(this);
         check.setAllCaps(false);
-        check.setText("Check compatibility");
+        check.setText("בדיקת תאימות");
         check.setOnClickListener(v -> refreshRootStatus());
         layout.addView(check);
 
         rootCommand = new EditText(this);
         rootCommand.setSingleLine(true);
         rootCommand.setText("id");
-        rootCommand.setHint("Command to run as root");
+        rootCommand.setHint("פקודה להרצה כ-root");
         layout.addView(rootCommand);
 
         Button run = new Button(this);
         run.setAllCaps(false);
-        run.setText("Run as root");
+        run.setText("הרצה כ-root");
         run.setOnClickListener(v -> runAsRoot());
         layout.addView(run);
 
@@ -279,21 +279,21 @@ public final class MainActivity extends Activity {
     }
 
     private void refreshRootStatus() {
-        rootStatus.setText("Checking this device...");
+        rootStatus.setText("בודק את המכשיר...");
         new Thread(() -> {
             String manager = RootDetector.manager();
             StringBuilder text = new StringBuilder();
             if (manager.isEmpty()) {
-                text.append("Existing root: not detected");
+                text.append("root קיים: לא זוהה");
             } else {
                 String identity = RootDetector.rootIdentity();
-                text.append("Existing root: ").append(manager);
+                text.append("root קיים: ").append(manager);
                 text.append("\n").append(identity.isEmpty()
-                        ? "The su binary did not answer `su -c id`." : identity);
+                        ? "הבינארי su לא ענה ל-su -c id." : identity);
             }
             String compatibility = MtkSuRunner.compatibility();
             text.append("\nMTK-SU: ").append(compatibility.isEmpty()
-                    ? "looks compatible, temporary root may work" : compatibility);
+                    ? "נראה תואם; ייתכן ש-root זמני יעבוד" : compatibility);
             String result = text.toString();
             runOnUiThread(() -> rootStatus.setText(result));
         }).start();
@@ -301,10 +301,10 @@ public final class MainActivity extends Activity {
 
     private void runAsRoot() {
         final String command = rootCommand.getText().toString();
-        rootOutput.setText("Working...");
+        rootOutput.setText("עובד...");
         new Thread(() -> {
             MtkSuRunner.Outcome outcome = MtkSuRunner.run(this, command);
-            String text = (outcome.rooted ? "[root shell] " : "[no root] ")
+            String text = (outcome.rooted ? "[מעטפת root] " : "[אין root] ")
                     + "\n" + outcome.output;
             runOnUiThread(() -> rootOutput.setText(text));
         }).start();
@@ -312,95 +312,96 @@ public final class MainActivity extends Activity {
 
     private void addUnisocSection(LinearLayout layout, int pad) {
         TextView title = new TextView(this);
-        title.setText("Root access (Unisoc-SU)");
+        title.setText("גישת root (Unisoc-SU)");
         title.setTextSize(20);
         title.setPadding(0, pad, 0, pad / 2);
         layout.addView(title);
 
         TextView hint = new TextView(this);
-        hint.setText("Unisoc/Spreadtrum devices up to Android 13. The EngineerMode steps stay "
-                + "manual: on newer/locked builds run the upstream enabler (or its two copied "
-                + "setprops) with adb/Shizuku, then use its dialer codes: *#*#983#*#* for EMode "
-                + "Keypad, *983*673636# to enable EMode, and *#*#83781#*#* for EngineerMode. "
-                + "You can also open EngineerMode from the button or the copied am start "
-                + "command, start the reverse shell from its Adb shell activity, then use the "
-                + "buttons here. The app connects to 127.0.0.1:1234 as the system user, runs "
-                + "the pinned upstream unisoc-su.sh (SHA-256 verified) and forwards commands "
-                + "to the cmd_services root client. Root is temporary, SELinux stays "
-                + "enforcing, and no binary or script is bundled in the APK.");
+        hint.setText("מכשירי Unisoc/Spreadtrum עד Android 13. שלבי EngineerMode נשארים "
+                + "ידניים: בגרסאות חדשות או נעולות יריצו את ה-Enabler הרשמי (או את שני "
+                + "ה-setprop המועתקים) דרך adb/Shizuku, ואז ישתמשו בקודי החייגן: "
+                + ltr("*#*#983#*#*") + " ל-EMode Keypad, " + ltr("*983*673636#")
+                + " להפעלת EMode, ו-" + ltr("*#*#83781#*#*") + " ל-EngineerMode. אפשר גם "
+                + "לפתוח את EngineerMode מהכפתור או מפקודת ה-am start המועתקת, להפעיל את "
+                + "ה-reverse shell מתוך מסך ה-Adb shell, ואז להשתמש בכפתורים כאן. "
+                + "האפליקציה מתחברת ל-127.0.0.1:1234 כמשתמש המערכת, מריצה את "
+                + "unisoc-su.sh המוצמד (מאומת ב-SHA-256) ומעבירה פקודות ללקוח ה-root של "
+                + "cmd_services. ה-root זמני, SELinux נשאר enforcing, ושום בינארי או "
+                + "סקריפט לא נארז ב-APK.");
         hint.setTextSize(13);
         layout.addView(hint);
 
         unisocStatus = new TextView(this);
         unisocStatus.setTextSize(14);
-        unisocStatus.setText("Press \"Check compatibility\" to inspect this device.");
+        unisocStatus.setText("לחצו על 'בדיקת תאימות' כדי לבדוק את המכשיר.");
         unisocStatus.setPadding(0, pad / 2, 0, pad / 2);
         layout.addView(unisocStatus);
 
         LinearLayout row1 = new LinearLayout(this);
         row1.setOrientation(LinearLayout.HORIZONTAL);
-        addDialogButton(row1, "Check compatibility", v -> checkUnisoc());
-        addDialogButton(row1, "Open EngineerMode", v -> openEngineerMode());
+        addDialogButton(row1, "בדיקת תאימות", v -> checkUnisoc());
+        addDialogButton(row1, "פתיחת EngineerMode", v -> openEngineerMode());
         layout.addView(row1);
 
         LinearLayout row2 = new LinearLayout(this);
         row2.setOrientation(LinearLayout.HORIZONTAL);
-        addDialogButton(row2, "Dial EngineerMode code", v -> dialCode(UnisocSuRunner.ENGINEERMODE_CODE));
-        addDialogButton(row2, "Copy am start (ADB)", v -> copyText("ADB am start command",
+        addDialogButton(row2, "חיוג קוד EngineerMode", v -> dialCode(UnisocSuRunner.ENGINEERMODE_CODE));
+        addDialogButton(row2, "העתקת am start (ADB)", v -> copyText("פקודת am start ל-ADB",
                 UnisocSuRunner.ADB_AM_START_COMMAND));
         layout.addView(row2);
 
         LinearLayout row3 = new LinearLayout(this);
         row3.setOrientation(LinearLayout.HORIZONTAL);
-        addDialogButton(row3, "Copy am start (shell)", v -> copyText("Shell am start command",
+        addDialogButton(row3, "העתקת am start (shell)", v -> copyText("פקודת am start ל-shell",
                 UnisocSuRunner.AM_START_COMMAND));
-        addDialogButton(row3, "Copy listener cmd", v -> copyText("EngineerMode listener command",
+        addDialogButton(row3, "העתקת פקודת מאזין", v -> copyText("פקודת המאזין של EngineerMode",
                 UnisocSuRunner.LISTENER_COMMAND));
         layout.addView(row3);
 
         LinearLayout row4 = new LinearLayout(this);
         row4.setOrientation(LinearLayout.HORIZONTAL);
-        addDialogButton(row4, "Copy setprop cmd", v -> copyText("cmd_services setprop",
+        addDialogButton(row4, "העתקת פקודת setprop", v -> copyText("setprop ל-cmd_services",
                 UnisocSuRunner.SETPROP_COMMAND));
-        addDialogButton(row4, "Copy toybox listener", v -> copyText("EngineerMode toybox listener",
+        addDialogButton(row4, "העתקת מאזין toybox", v -> copyText("מאזין toybox של EngineerMode",
                 UnisocSuRunner.TOYBOX_LISTENER_COMMAND));
         layout.addView(row4);
 
         LinearLayout row4b = new LinearLayout(this);
         row4b.setOrientation(LinearLayout.HORIZONTAL);
-        addDialogButton(row4b, "Dial EMode Keypad code", v -> dialCode(UnisocSuRunner.EMODE_KEYPAD_CODE));
-        addDialogButton(row4b, "Dial EMode enable code", v -> dialCode(UnisocSuRunner.EMODE_ENABLE_CODE));
+        addDialogButton(row4b, "חיוג קוד EMode Keypad", v -> dialCode(UnisocSuRunner.EMODE_KEYPAD_CODE));
+        addDialogButton(row4b, "חיוג קוד הפעלת EMode", v -> dialCode(UnisocSuRunner.EMODE_ENABLE_CODE));
         layout.addView(row4b);
 
         LinearLayout row4c = new LinearLayout(this);
         row4c.setOrientation(LinearLayout.HORIZONTAL);
-        addDialogButton(row4c, "Copy emode.enable prop", v -> copyText("ADB/Shizuku setprop (emode.enable)",
+        addDialogButton(row4c, "העתקת setprop emode.enable", v -> copyText("setprop ל-ADB/Shizuku (emode.enable)",
                 UnisocSuRunner.EMODE_ENABLE_PROP));
-        addDialogButton(row4c, "Copy snd.level.pwd prop", v -> copyText("ADB/Shizuku setprop (snd.level.pwd)",
+        addDialogButton(row4c, "העתקת setprop snd.level.pwd", v -> copyText("setprop ל-ADB/Shizuku (snd.level.pwd)",
                 UnisocSuRunner.EMODE_UNLOCK_PROP));
         layout.addView(row4c);
 
         unisocCommand = new EditText(this);
         unisocCommand.setSingleLine(true);
         unisocCommand.setText("id");
-        unisocCommand.setHint("Command for the system shell or the cmd_skt root client");
+        unisocCommand.setHint("פקודה ל-system shell או ללקוח ה-root של cmd_skt");
         layout.addView(unisocCommand);
 
         LinearLayout row5 = new LinearLayout(this);
         row5.setOrientation(LinearLayout.HORIZONTAL);
-        addDialogButton(row5, "Run command", v -> runUnisocCommand());
-        addDialogButton(row5, "Connect shell", v -> connectUnisoc());
+        addDialogButton(row5, "הרצת פקודה", v -> runUnisocCommand());
+        addDialogButton(row5, "התחברות ל-shell", v -> connectUnisoc());
         layout.addView(row5);
 
         LinearLayout row6 = new LinearLayout(this);
         row6.setOrientation(LinearLayout.HORIZONTAL);
         unisocRootButton = new Button(this);
         unisocRootButton.setAllCaps(false);
-        unisocRootButton.setText("Enter root shell (unisoc-su.sh)");
+        unisocRootButton.setText("כניסה ל-root shell (unisoc-su.sh)");
         unisocRootButton.setOnClickListener(v -> toggleUnisocRoot());
         row6.addView(unisocRootButton, new LinearLayout.LayoutParams(
                 0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
-        addDialogButton(row6, "Disconnect", v -> disconnectUnisoc());
+        addDialogButton(row6, "ניתוק", v -> disconnectUnisoc());
         layout.addView(row6);
 
         unisocOutput = new TextView(this);
@@ -423,7 +424,7 @@ public final class MainActivity extends Activity {
         }
         boolean root = unisocShell != null && unisocShell.isRootMode();
         unisocRootButton.setText(root
-                ? "Exit root shell" : "Enter root shell (unisoc-su.sh)");
+                ? "יציאה מ-root shell" : "כניסה ל-root shell (unisoc-su.sh)");
     }
 
     private void showUnisocOutput(final String text) {
@@ -436,21 +437,21 @@ public final class MainActivity extends Activity {
 
     private void checkUnisoc() {
         final UnisocShell shell = ensureUnisocShell();
-        unisocStatus.setText("Checking this device...");
+        unisocStatus.setText("בודק את המכשיר...");
         new Thread(() -> {
             final StringBuilder text = new StringBuilder(UnisocSuRunner.compatibility(this));
             if (!shell.isConnected()) {
                 UnisocShell.Result probe = shell.connect(UnisocShell.DEFAULT_PORT, 6000);
-                text.append("\nReverse shell 127.0.0.1:").append(UnisocShell.DEFAULT_PORT)
+                text.append("\nמאזין reverse ב-127.0.0.1:").append(UnisocShell.DEFAULT_PORT)
                         .append(": ");
-                text.append(probe.ok ? "connected\n" : "not reachable\n");
+                text.append(probe.ok ? "מחובר\n" : "לא זמין\n");
                 text.append(probe.output.trim());
             } else if (shell.isRootMode()) {
-                text.append("\nReverse shell: connected, cmd_skt root client active.");
+                text.append("\nמאזין reverse: מחובר, לקוח ה-root של cmd_skt פעיל.");
             } else {
                 UnisocShell.Result probe = shell.command(
                         "id -Z; whoami; getprop init.svc.cmd_services", 8000);
-                text.append("\nReverse shell: connected\n").append(probe.output.trim());
+                text.append("\nמאזין reverse: מחובר\n").append(probe.output.trim());
             }
             final String result = text.toString();
             runOnUiThread(() -> {
@@ -464,10 +465,10 @@ public final class MainActivity extends Activity {
 
     private void connectUnisoc() {
         final UnisocShell shell = ensureUnisocShell();
-        showUnisocOutput("Connecting to 127.0.0.1:" + UnisocShell.DEFAULT_PORT + "...");
+        showUnisocOutput("מתחבר ל-127.0.0.1:" + UnisocShell.DEFAULT_PORT + "...");
         new Thread(() -> {
             UnisocShell.Result result = shell.connect(UnisocShell.DEFAULT_PORT, 6000);
-            String text = (result.ok ? "[system shell] " : "[not connected] ")
+            String text = (result.ok ? "[system shell] " : "[לא מחובר] ")
                     + "\n" + result.output.trim();
             showUnisocOutput(text);
             runOnUiThread(this::updateUnisocRootButton);
@@ -478,15 +479,15 @@ public final class MainActivity extends Activity {
         final UnisocShell shell = ensureUnisocShell();
         final String command = unisocCommand.getText().toString().trim();
         if (command.isEmpty()) {
-            Toast.makeText(this, "Enter a command first", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, "הזינו פקודה קודם", Toast.LENGTH_SHORT).show();
             return;
         }
-        showUnisocOutput("Running...");
+        showUnisocOutput("מריץ...");
         new Thread(() -> {
             if (!shell.isConnected()) {
                 UnisocShell.Result connected = shell.connect(UnisocShell.DEFAULT_PORT, 6000);
                 if (!connected.ok) {
-                    showUnisocOutput("[not connected] " + connected.output.trim());
+                    showUnisocOutput("[לא מחובר] " + connected.output.trim());
                     return;
                 }
             }
@@ -494,8 +495,8 @@ public final class MainActivity extends Activity {
             UnisocShell.Result result = root
                     ? shell.rootCommand(command, 15000)
                     : shell.command(command, 15000);
-            String text = (root ? "[cmd_skt root] " : "[system shell] ")
-                    + (result.ok ? "" : "(failed) ") + "\n" + result.output.trim();
+            String text = (root ? "[לקוח root של cmd_skt] " : "[system shell] ")
+                    + (result.ok ? "" : "(נכשל) ") + "\n" + result.output.trim();
             showUnisocOutput(text);
             runOnUiThread(this::updateUnisocRootButton);
         }).start();
@@ -503,28 +504,28 @@ public final class MainActivity extends Activity {
 
     private void toggleUnisocRoot() {
         final UnisocShell shell = ensureUnisocShell();
-        showUnisocOutput(shell.isRootMode() ? "Leaving root shell..." : "Preparing unisoc-su.sh...");
+        showUnisocOutput(shell.isRootMode() ? "יוצא מ-root shell..." : "מכין את unisoc-su.sh...");
         new Thread(() -> {
             if (shell.isRootMode()) {
                 UnisocShell.Result result = shell.exitRoot(10000);
-                showUnisocOutput((result.ok ? "" : "(failed) ") + result.output.trim());
+                showUnisocOutput((result.ok ? "" : "(נכשל) ") + result.output.trim());
                 runOnUiThread(this::updateUnisocRootButton);
                 return;
             }
             if (!shell.isConnected()) {
                 UnisocShell.Result connected = shell.connect(UnisocShell.DEFAULT_PORT, 6000);
                 if (!connected.ok) {
-                    showUnisocOutput("[not connected] " + connected.output.trim());
+                    showUnisocOutput("[לא מחובר] " + connected.output.trim());
                     return;
                 }
             }
             UnisocSuRunner.Script script = UnisocSuRunner.loadScript();
             if (script.error != null) {
-                showUnisocOutput("[unavailable] " + script.error);
+                showUnisocOutput("[לא זמין] " + script.error);
                 return;
             }
             UnisocShell.Result result = shell.enterRoot(script.text, 20000);
-            String text = (result.ok ? "[cmd_skt root] unisoc-su.sh started\n" : "[failed] ")
+            String text = (result.ok ? "[לקוח root של cmd_skt] unisoc-su.sh הופעל\n" : "[נכשל] ")
                     + result.output.trim();
             showUnisocOutput(text);
             runOnUiThread(this::updateUnisocRootButton);
@@ -538,7 +539,7 @@ public final class MainActivity extends Activity {
         }
         new Thread(() -> {
             shell.close();
-            showUnisocOutput("Disconnected from 127.0.0.1:" + UnisocShell.DEFAULT_PORT + ".");
+            showUnisocOutput("נותק מ-127.0.0.1:" + UnisocShell.DEFAULT_PORT + ".");
             runOnUiThread(this::updateUnisocRootButton);
         }).start();
     }
@@ -564,15 +565,15 @@ public final class MainActivity extends Activity {
                 // Fall through to the manual alternatives.
             }
         }
-        Toast.makeText(this, "Cannot open EngineerMode directly; dial the code or run the "
-                + "copied am start command via ADB", Toast.LENGTH_LONG).show();
+        Toast.makeText(this, "לא ניתן לפתוח את EngineerMode ישירות; חייגו את הקוד או הריצו "
+                + "את פקודת am start שהועתקה דרך ADB", Toast.LENGTH_LONG).show();
     }
 
     private void dialCode(String code) {
         try {
             startActivity(new Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", code, null)));
         } catch (RuntimeException exc) {
-            Toast.makeText(this, "No dialer available", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, "אין חייגן זמין", Toast.LENGTH_SHORT).show();
         }
     }
 
@@ -583,7 +584,7 @@ public final class MainActivity extends Activity {
             return;
         }
         clipboard.setPrimaryClip(ClipData.newPlainText(label, text));
-        Toast.makeText(this, "Copied: " + text, Toast.LENGTH_SHORT).show();
+        Toast.makeText(this, "הועתק: " + text, Toast.LENGTH_SHORT).show();
     }
 
     @Override
@@ -601,7 +602,7 @@ public final class MainActivity extends Activity {
         try {
             startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
         } catch (RuntimeException exc) {
-            Toast.makeText(this, "No browser available", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, "אין דפדפן זמין", Toast.LENGTH_SHORT).show();
         }
     }
 
@@ -612,7 +613,7 @@ public final class MainActivity extends Activity {
     private void openPackage(String packageName) {
         Intent launch = getPackageManager().getLaunchIntentForPackage(packageName);
         if (launch == null) {
-            Toast.makeText(this, "App is not installed", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, "האפליקציה לא מותקנת", Toast.LENGTH_SHORT).show();
             return;
         }
         startActivity(launch);
@@ -620,27 +621,34 @@ public final class MainActivity extends Activity {
 
     private String buildSummary() {
         StringBuilder text = new StringBuilder();
-        text.append("Device diagnostics (read-only)\n\n");
-        text.append("Manufacturer: ").append(Build.MANUFACTURER).append('\n');
-        text.append("Model: ").append(Build.MODEL).append('\n');
-        text.append("Device: ").append(Build.DEVICE).append('\n');
-        text.append("Product: ").append(Build.PRODUCT).append('\n');
-        text.append("Android: ").append(Build.VERSION.RELEASE).append('\n');
+        text.append("אבחון מכשיר (קריאה בלבד)\n\n");
+        text.append("יצרן: ").append(Build.MANUFACTURER).append('\n');
+        text.append("דגם: ").append(Build.MODEL).append('\n');
+        text.append("מכשיר: ").append(Build.DEVICE).append('\n');
+        text.append("מוצר: ").append(Build.PRODUCT).append('\n');
+        text.append("אנדרואיד: ").append(Build.VERSION.RELEASE).append('\n');
         text.append("SDK: ").append(Build.VERSION.SDK_INT).append('\n');
-        text.append("Security patch: ").append(securityPatch()).append('\n');
+        text.append("טלאי אבטחה: ").append(displayOrUnknown(securityPatch())).append('\n');
         String soc = socLabel();
         if (!soc.isEmpty()) {
             text.append("SoC: ").append(soc).append('\n');
         }
-        text.append("Kernel: ").append(kernelVersion()).append('\n');
+        text.append("קרנל: ").append(kernelVersion()).append('\n');
         text.append("ABI: ").append(Device.primaryAbi()).append('\n');
-        text.append("Build ID: ").append(Build.ID).append("\n\n");
-        text.append("These diagnostics are read-only and never request root. ")
-                .append("The MTK-SU section below can request temporary root on ")
-                .append("compatible MediaTek devices, and the Unisoc-SU section drives ")
-                .append("EngineerMode's reverse shell and the cmd_services root client on ")
-                .append("compatible Unisoc devices — both only when you press their buttons.");
+        text.append("מזהה build: ").append(Build.ID).append("\n\n");
+        text.append("האבחון הזה בקריאה בלבד ולעולם אינו מבקש root. סעיף MTK-SU "
+                + "למטה יכול לבקש root זמני במכשירי MediaTek תואמים, וסעיף Unisoc-SU "
+                + "מפעיל את ה-reverse shell של EngineerMode ואת לקוח ה-root של "
+                + "cmd_services במכשירי Unisoc תואמים — שניהם רק בלחיצת כפתור.");
         return text.toString();
+    }
+
+    private static String displayOrUnknown(String value) {
+        return value == null || value.isEmpty() || "unknown".equals(value) ? "לא ידוע" : value;
+    }
+
+    private static String ltr(String value) {
+        return "\u200E" + value + "\u200E";
     }
 
     private static String kernelVersion() {
@@ -761,16 +769,16 @@ public final class MainActivity extends Activity {
     private void shareReport() {
         Intent intent = new Intent(Intent.ACTION_SEND);
         intent.setType("text/plain");
-        intent.putExtra(Intent.EXTRA_SUBJECT, "Root Toolkit diagnostic report");
+        intent.putExtra(Intent.EXTRA_SUBJECT, "דוח אבחון של ערכת כלי Root");
         intent.putExtra(Intent.EXTRA_TEXT, reportJson);
-        startActivity(Intent.createChooser(intent, "Share report"));
+        startActivity(Intent.createChooser(intent, "שיתוף דוח"));
     }
 
     private void openFinder() {
         try {
             startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(finderUrl)));
         } catch (RuntimeException exc) {
-            Toast.makeText(this, "No browser available", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, "אין דפדפן זמין", Toast.LENGTH_SHORT).show();
         }
     }
 
@@ -780,7 +788,7 @@ public final class MainActivity extends Activity {
         if (clipboard == null) {
             return;
         }
-        clipboard.setPrimaryClip(ClipData.newPlainText("Finder link", finderUrl));
-        Toast.makeText(this, "Finder link copied", Toast.LENGTH_SHORT).show();
+        clipboard.setPrimaryClip(ClipData.newPlainText("קישור Finder", finderUrl));
+        Toast.makeText(this, "קישור Finder הועתק", Toast.LENGTH_SHORT).show();
     }
 }

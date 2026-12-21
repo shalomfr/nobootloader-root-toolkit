@@ -84,40 +84,51 @@ public final class Tool {
         return 2;
     }
 
+    public String categoryLabel() {
+        switch (category) {
+            case "kernel":
+                return "קרנל";
+            case "chipset":
+                return "צ'יפסט";
+            default:
+                return category;
+        }
+    }
+
     public String modeLabel() {
         switch (mode) {
             case "apk":
-                return "APK on the device";
+                return "אפליקציית APK על המכשיר";
             case "shizuku":
                 return "APK + Shizuku";
             case "mixed":
-                return "Mixed: on-device port/app, official chain via ADB";
+                return "משולב: פורט/אפליקציה במכשיר, השרשרת הרשמית דרך ADB";
             case "terminal":
-                return "Terminal binary on the device";
+                return "בינארי טרמינל במכשיר";
             default:
-                return "PC-assisted build/push";
+                return "בנייה/דחיפה מהמחשב";
         }
     }
 
     public String deviceLabel() {
         switch (onDevice) {
             case "yes":
-                return "runs on-device";
+                return "רץ במכשיר";
             case "partial":
-                return "partially on-device";
+                return "חלקית במכשיר";
             default:
-                return "requires a PC";
+                return "דורש מחשב";
         }
     }
 
     public String persistenceLabel() {
         switch (persistence) {
             case "temp":
-                return "temporary — reboot clears it";
+                return "זמני — reboot מנקה";
             case "persistent":
-                return "persistent until removed manually";
+                return "קבוע עד הסרה ידנית";
             default:
-                return "unknown / depends on implementation";
+                return "לא ידוע / תלוי במימוש";
         }
     }
 
@@ -131,26 +142,28 @@ public final class Tool {
             text.append(summary).append("\n\n");
         }
         if (!run.isEmpty()) {
-            text.append("Run: ").append(run).append("\n\n");
+            text.append("הרצה: ").append(run).append("\n\n");
+        }
+        if (!category.isEmpty()) {
+            text.append("קטגוריה: ").append(categoryLabel()).append('\n');
         }
         if (!cve.isEmpty()) {
             text.append("CVE: ").append(cve).append('\n');
         }
-        text.append("Mode: ").append(modeLabel()).append('\n');
-        text.append("Manager: ").append(manager).append('\n');
-        text.append("Persistence: ").append(persistenceLabel()).append("\n\n");
+        text.append("מצב: ").append(modeLabel()).append('\n');
+        text.append("מנהל SU: ").append(manager).append('\n');
+        text.append("שרידות: ").append(persistenceLabel()).append("\n\n");
         if (!requires.isEmpty()) {
-            text.append("Requirements:\n");
+            text.append("דרישות:\n");
             for (String requirement : requires) {
                 text.append("• ").append(requirement).append('\n');
             }
         }
-        text.append("\nCatalog entry only: the catalog ships no tool code. The app can fetch ")
-                .append("and run pinned components only after verifying them by SHA-256 ")
-                .append("(mtk-su, or unisoc-su.sh and cli-pie through EngineerMode's shell), ")
-                .append("and only when you press a button. A matching build is not proof of ")
-                .append("compatibility — confirm with the Finder and the upstream project ")
-                .append("before running anything.");
+        text.append("\nרשומת קטלוג בלבד: הקטלוג אינו כולל קוד כלים. האפליקציה יכולה "
+                + "להוריד ולהריץ רכיבים מוצמדים רק לאחר אימות ב-SHA-256 (mtk-su, או "
+                + "unisoc-su.sh ו-cli-pie דרך ה-shell של EngineerMode), ורק בלחיצת "
+                + "כפתור. התאמת build אינה הוכחה לתאימות — אשרו ב-Finder ובמאגר המקור "
+                + "לפני הרצה.");
         return text.toString();
     }
 }

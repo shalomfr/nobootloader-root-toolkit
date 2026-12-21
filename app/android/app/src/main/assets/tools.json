@@ -2,7 +2,7 @@
   "schema": 1,
   "updated": "2026-12-21",
   "source": "docs/finder-data.js + docs/*.md",
-  "note": "Catalog only. No exploit code, APK, binary or kernel module is bundled. Every entry points to its upstream repository and documentation.",
+  "note": "קטלוג בלבד. לא נארזים בו קוד ניצול, APK, בינארי או מודול קרנל. כל רשומה מפנה למאגר המקור ולתיעוד שלה.",
   "tools": [
     {
       "id": "dirtyfrag",
@@ -38,7 +38,7 @@
         "ל-DirtyWrap-Android: גישת adb shell (uid 2000)",
         "Log buffer בהגדרות מפתחים אינו במצב Off"
       ],
-      "manager": "KernelSU family (שלב late-load אופציונלי)",
+      "manager": "משפחת KernelSU (שלב late-load אופציונלי)",
       "persistence": "temp",
       "doc": "dirtywrap.md",
       "docs": "https://github.com/unisocsu/nobootloader-root-toolkit/blob/main/docs/dirtywrap.md",
@@ -58,7 +58,7 @@
         "offsets/פורט לפי build",
         "הסתברותי; כשל ⇒ reboot"
       ],
-      "manager": "KernelSU family לפי הפורט",
+      "manager": "משפחת KernelSU לפי הפורט",
       "persistence": "temp",
       "doc": "cve-2026-43499-ghostlock.md",
       "docs": "https://github.com/unisocsu/nobootloader-root-toolkit/blob/main/docs/cve-2026-43499-ghostlock.md",
@@ -98,7 +98,7 @@
         "build/offsets מדויקים",
         "מנהל SU עם libksud.so"
       ],
-      "manager": "KernelSU family",
+      "manager": "משפחת KernelSU",
       "persistence": "temp",
       "doc": "cve-2026-99491.md",
       "docs": "https://github.com/unisocsu/nobootloader-root-toolkit/blob/main/docs/cve-2026-99491.md",
@@ -178,7 +178,7 @@
         "מנהל KernelSU-family מותקן",
         "פרופיל לפי build — לא להעביר בין קרנלים"
       ],
-      "manager": "KernelSU family (Samsung: diabl0w)",
+      "manager": "משפחת KernelSU (Samsung: diabl0w)",
       "persistence": "temp",
       "doc": "sesame.md",
       "docs": "https://github.com/unisocsu/nobootloader-root-toolkit/blob/main/docs/sesame.md",

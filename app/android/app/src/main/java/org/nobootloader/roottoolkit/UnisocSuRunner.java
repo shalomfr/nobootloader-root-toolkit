@@ -87,7 +87,7 @@ final class UnisocSuRunner {
             connection.setRequestProperty("User-Agent", "nobootloader-root-toolkit");
             int status = connection.getResponseCode();
             if (status != HttpURLConnection.HTTP_OK) {
-                return new Script(null, "HTTP " + status + " while downloading unisoc-su.sh");
+                return new Script(null, "HTTP " + status + " בזמן הורדת unisoc-su.sh");
             }
             input = connection.getInputStream();
             ByteArrayOutputStream bytes = new ByteArrayOutputStream();
@@ -95,22 +95,22 @@ final class UnisocSuRunner {
             int read;
             while ((read = input.read(buffer)) > 0) {
                 if (bytes.size() + read > MAX_SCRIPT_BYTES) {
-                    return new Script(null, "unisoc-su.sh exceeded " + MAX_SCRIPT_BYTES
-                            + " bytes; refusing it");
+                    return new Script(null, "unisoc-su.sh חרג מ-" + MAX_SCRIPT_BYTES
+                            + " בייט; מסרבים לו");
                 }
                 bytes.write(buffer, 0, read);
             }
             byte[] data = bytes.toByteArray();
             String actual = sha256(data);
             if (!SCRIPT_SHA256.equalsIgnoreCase(actual)) {
-                return new Script(null, "unisoc-su.sh checksum mismatch; nothing was run.\n"
-                        + "Expected " + SCRIPT_SHA256 + "\nGot      " + actual);
+                return new Script(null, "אי-התאמה ב-checksum של unisoc-su.sh; דבר לא הורץ.\n"
+                        + "צפוי: " + SCRIPT_SHA256 + "\nהתקבל: " + actual);
             }
             String text = new String(data, "UTF-8");
             cachedScript = text;
             return new Script(text, null);
         } catch (Exception exc) {
-            return new Script(null, "Could not download unisoc-su.sh: " + exc);
+            return new Script(null, "לא ניתן להוריד את unisoc-su.sh: " + exc);
         } finally {
             if (input != null) {
                 try {
@@ -136,40 +136,40 @@ final class UnisocSuRunner {
         text.append("Android ").append(Build.VERSION.RELEASE).append(" (API ")
                 .append(sdk).append("): ");
         if (sdk <= 33) {
-            text.append("in range (unisoc-su works up to Android 13)");
+            text.append("בתווך הנתמך (unisoc-su עובד עד Android 13)");
         } else {
-            text.append("NOT supported: Android 14+ removed sharedUserId from EngineerMode, "
-                    + "so SELinux denies cli-pie");
+            text.append("לא נתמך: Android 14+ הסיר את sharedUserId מ-EngineerMode, "
+                    + "ולכן SELinux חוסם את cli-pie");
         }
         text.append('\n');
 
         boolean engMode = packageInstalled(context, ENGINEERMODE_PACKAGE);
         text.append("EngineerMode (").append(ENGINEERMODE_PACKAGE).append("): ")
-                .append(engMode ? "installed"
-                        : "not found (not a Unisoc build, or hidden from this profile)");
+                .append(engMode ? "מותקן"
+                        : "לא נמצא (לא גרסת Unisoc, או מוסתר בפרופיל הזה)");
         text.append('\n');
 
         boolean systools = packageInstalled(context, SYSTOOLS_PACKAGE);
-        text.append("systools helper (").append(SYSTOOLS_PACKAGE).append("): ")
-                .append(systools ? "installed (provides cli-pie)"
-                        : "not installed; unisoc-su.sh needs its cli-pie binary");
+        text.append("עוזר systools (").append(SYSTOOLS_PACKAGE).append("): ")
+                .append(systools ? "מותקן (מספק את cli-pie)"
+                        : "לא מותקן; unisoc-su.sh צריך את הבינארי cli-pie שלו");
         text.append('\n');
 
         String platform = getProp("ro.board.platform");
-        text.append("Hardware: ").append(nullToEmpty(Build.HARDWARE))
+        text.append("חומרה: ").append(nullToEmpty(Build.HARDWARE))
                 .append(" / board ").append(nullToEmpty(Build.BOARD));
         if (!platform.isEmpty()) {
             text.append(" / platform ").append(platform);
         }
         text.append(unisocSignal(context, platform)
-                ? " (Unisoc signal found)" : " (no Unisoc signal)");
+                ? " (זוהה סימן Unisoc)" : " (אין סימן Unisoc)");
         text.append('\n');
 
         String cmdServices = getProp("init.svc.cmd_services");
         text.append("cmd_services: ")
-                .append(cmdServices.isEmpty() ? "unknown or not set" : cmdServices);
+                .append(cmdServices.isEmpty() ? "לא ידוע או לא מוגדר" : cmdServices);
         String manager = RootDetector.manager();
-        text.append("\nExisting root: ").append(manager.isEmpty() ? "not detected" : manager);
+        text.append("\nroot קיים: ").append(manager.isEmpty() ? "לא זוהה" : manager);
         return text.toString();
     }
 
