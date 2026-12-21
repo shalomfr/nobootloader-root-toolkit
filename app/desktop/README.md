@@ -16,6 +16,9 @@ the UI, and it only performs read-only ADB inspection.
   bootloader-lock properties.
 - Shows the report in a table and exports versioned JSON.
 - Opens or copies a Finder deep link for the selected device.
+- Uses a Hebrew, right-to-left GUI; the command-line help, status messages and
+  human-readable summary are Hebrew as well. JSON keys, schema values and CLI
+  flags are unchanged.
 
 ## Run
 
@@ -75,11 +78,11 @@ rootable, and the app never suggests or runs an exploit.
 python -m unittest discover -s app/desktop/tests -v
 ```
 
-The 34 tests cover property parsing, kernel parsing, manufacturer/chipset
+The 36 tests cover property parsing, kernel parsing, manufacturer/chipset
 normalization, report construction, Finder URLs, file export, partition listing
 parsing/classification (A/B and A-only), size parsing from `/proc/partitions`,
-intelligence mapping, security posture, human summary, and deep collection.
-They never call ADB and never need a device.
+intelligence mapping, security posture, human summary, deep collection, and the
+Hebrew/RTL GUI localization. They never call ADB and never need a device.
 
 ## Safety
 

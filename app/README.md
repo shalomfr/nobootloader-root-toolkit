@@ -17,7 +17,8 @@ The Android companion (v0.5.0) also ships a descriptive catalog of the 14
 documented tools, sorted by whether they run fully on-device, partially
 (port/app exists while the official chain needs ADB), or only with a PC. The
 catalog itself bundles no exploit code and links to upstream repositories and
-this repo's docs. On top of it, the app can run **mtk-su** on compatible
+this repo's docs. Both the Android companion and the desktop GUI use a Hebrew,
+right-to-left interface. On top of the catalog, the app can run **mtk-su** on compatible
 MediaTek devices to get temporary root and execute commands in that shell; the
 binary is fetched at runtime, or staged into the APK by an opt-in
 `-PbundleMtkSu=true` build for offline devices. It can also drive **unisoc-su**
@@ -73,7 +74,7 @@ app/
   desktop/                 # Python 3.11+ / PySide6 control center
     main.py                # ADB inspection, partitions, security, JSON report, Finder, CLI
     requirements.txt
-    tests/                 # 60 pure unit tests (no ADB, no PySide6)
+    tests/                 # 64 pure unit tests (no ADB, no PySide6)
   android/                 # Java companion: build info + on-device tool catalog
     settings.gradle.kts
     build.gradle.kts

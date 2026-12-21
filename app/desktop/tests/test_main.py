@@ -346,7 +346,9 @@ class DeviceIntelligenceTests(unittest.TestCase):
             "X", {"ro.boot.dynamic_partitions": "true"}, ""
         )
         self.assertEqual(report["intelligence"]["dynamic_partitions"], "true")
-        self.assertIn("Dynamic/VAB:", main.human_summary(report))
+        text = main.human_summary(report)
+        self.assertIn("סוג מכשיר:", text)
+        self.assertIn("דינמיות/VAB:", text)
 
 
 class SecurityPostureTests(unittest.TestCase):
@@ -380,8 +382,9 @@ class HumanSummaryTests(unittest.TestCase):
 
     def test_missing_values_are_reported_as_unknown(self) -> None:
         text = main.human_summary(main.build_report("X", {}, ""))
-        self.assertIn("unknown", text)
-        self.assertNotIn("Partitions:", text)
+        self.assertIn("לא ידוע", text)
+        self.assertNotIn("unknown", text)
+        self.assertNotIn("מחיצות:", text)
 
     def test_includes_partitions_when_present(self) -> None:
         report = main.build_report(
@@ -392,9 +395,46 @@ class HumanSummaryTests(unittest.TestCase):
             security=main.build_security_posture({}, "Enforcing"),
         )
         text = main.human_summary(report)
-        self.assertIn("Partitions:", text)
-        self.assertIn("Boot-related:", text)
+        self.assertIn("מחיצות:", text)
+        self.assertIn("מחיצות boot:", text)
         self.assertIn("SELinux:", text)
+        self.assertIn("אתחול מאומת:", text)
+        self.assertNotIn("unknown", text)
+
+    def test_raw_unknown_security_is_localized_for_display(self) -> None:
+        posture = main.build_security_posture({}, "")
+        self.assertEqual(posture["selinux"], "unknown")
+        report = main.build_report("X", {}, "", security=posture)
+        self.assertIn("SELinux: לא ידוע", main.human_summary(report))
+        self.assertNotIn("unknown", main.human_summary(report))
+
+
+class DesktopUiLocalizationTests(unittest.TestCase):
+    def test_gui_is_hebrew_and_rtl(self) -> None:
+        source = (Path(__file__).resolve().parents[1] / "main.py").read_text(encoding="utf-8")
+        self.assertIn("Qt.LayoutDirection.RightToLeft", source)
+        for label in (
+            "זיהוי מכשירים",
+            "בדיקת המכשיר הנבחר",
+            "ייצוא דוח JSON",
+            "פתיחה ב-Finder",
+            "העתקת קישור ל-Finder",
+            "סריקה עמוקה",
+            "מאפיין",
+            "ערך",
+        ):
+            with self.subTest(label=label):
+                self.assertIn(label, source)
+        for old_english in (
+            "Detect devices",
+            "Inspect selected device",
+            "Export JSON report",
+            "Open in Finder",
+            "Copy Finder link",
+            "Deep scan (partitions + security, read-only)",
+        ):
+            with self.subTest(label=old_english):
+                self.assertNotIn(old_english, source)
 
 
 class WriteReportTests(unittest.TestCase):

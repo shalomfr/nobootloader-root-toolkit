@@ -123,6 +123,18 @@ final class MtkSuProvider {
     }
 
     /** True when the APK was built with -PbundleMtkSu=true and ships the binary. */
+    static boolean isBundled(Context context) {
+        String asset = assetForAbi(Device.primaryAbi());
+        return asset != null && hasAsset(context, asset);
+    }
+
+    /** True after prepare() has extracted an executable mtk-su into filesDir. */
+    static boolean isPrepared(Context context) {
+        File binary = binary(context);
+        return binary.isFile() && binary.length() > 0;
+    }
+
+    /** Opens the optional bundled asset and returns whether it exists. */
     private static boolean hasAsset(Context context, String assetName) {
         InputStream input = null;
         try {

@@ -71,6 +71,11 @@ final class UnisocSuRunner {
         }
     }
 
+    /** True once the pinned script was downloaded, verified and cached for this process. */
+    static boolean isScriptLoaded() {
+        return cachedScript != null;
+    }
+
     /** Downloads the pinned script on first use and verifies its SHA-256. */
     static Script loadScript() {
         String cached = cachedScript;

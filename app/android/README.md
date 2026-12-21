@@ -26,6 +26,26 @@ repository's documented tool catalog from the phone itself.
 - Clearly report unavailable permissions instead of attempting hidden privilege
   escalation.
 
+## Interface (Hebrew, RTL)
+
+The UI runs right-to-left and all labels and messages are Hebrew; protocol
+strings (commands, prompts, and `cli-pie` text) stay in English where required.
+Both root sections share:
+
+- **העתקת פלט (Copy output)** copies that section's output, or reports that
+  there is nothing to copy; **ניקוי פלט (Clear output)** empties it.
+- **פקודות מהירות (Quick commands)** buttons (`id`, `getprop`, `uname -r`)
+  fill the command field without running anything.
+- A source/status line states whether `mtk-su` is bundled in this APK or
+  downloaded on demand (and whether it is already extracted), and whether
+  `unisoc-su.sh` has been downloaded and verified plus the current connection
+  mode (not connected / system shell / active root shell).
+- Buttons are disabled while an operation is in progress, and an unexpected
+  runtime error is shown in the relevant output instead of leaving a button
+  stuck.
+- **אודות (About)** shows the app version, intended audience, and links to the
+  project site, repository, and Finder.
+
 ## MTK-SU temporary root
 
 The **Root access (MTK-SU)** section runs the exploit documented in

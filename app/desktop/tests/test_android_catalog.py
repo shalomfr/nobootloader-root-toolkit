@@ -221,6 +221,37 @@ class AndroidRootFeatureTests(unittest.TestCase):
             self.assertIn(label, activity)
         self.assertIn("קטלוג בלבד", CATALOG.read_text(encoding="utf-8"))
 
+    def test_root_sections_expose_copy_clear_and_quick_commands(self):
+        activity = (JAVA_DIR / "MainActivity.java").read_text(encoding="utf-8")
+        for label in ("העתקת פלט", "ניקוי פלט", "פקודות מהירות", "אודות"):
+            self.assertIn(label, activity)
+        self.assertIn("addOutputButtons(layout, rootOutput)", activity)
+        self.assertIn("addOutputButtons(layout, unisocOutput)", activity)
+        self.assertIn("addPresetButtons(layout, rootCommand", activity)
+        self.assertIn("addPresetButtons(layout, unisocCommand", activity)
+        self.assertIn('{"id", "getprop", "uname -r"}', activity)
+
+    def test_explicit_source_status_busy_guards_and_about(self):
+        activity = (JAVA_DIR / "MainActivity.java").read_text(encoding="utf-8")
+        provider = (JAVA_DIR / "MtkSuProvider.java").read_text(encoding="utf-8")
+        runner = (JAVA_DIR / "UnisocSuRunner.java").read_text(encoding="utf-8")
+        self.assertIn("static boolean isBundled", provider)
+        self.assertIn("static boolean isPrepared", provider)
+        self.assertIn("static boolean isScriptLoaded", runner)
+        for token in (
+            "refreshRootSource",
+            "refreshUnisocSource",
+            "setRootBusy",
+            "setUnisocBusy",
+            "מוצמד בתוך ה-APK",
+            "יורד לפי דרישה",
+            "showAbout",
+            "getPackageInfo(getPackageName(), 0)",
+        ):
+            with self.subTest(token=token):
+                self.assertIn(token, activity)
+        self.assertIn('about.setText("אודות")', activity)
+
     def test_offline_bundling_is_opt_in_and_checksummed(self):
         gradle = BUILD_GRADLE.read_text(encoding="utf-8")
         self.assertIn("bundleMtkSu", gradle)

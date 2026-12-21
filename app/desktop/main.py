@@ -107,7 +107,7 @@ def run_adb(*args: str, timeout: int = 15) -> str:
     binary = adb_path()
     if not binary:
         raise RuntimeError(
-            "ADB was not found. Install Android Platform Tools and add adb to PATH."
+            "ADB לא נמצא. התקינו Android Platform Tools והוסיפו את adb ל-PATH."
         )
     result = subprocess.run(
         [binary, *args],
@@ -122,7 +122,7 @@ def run_adb(*args: str, timeout: int = 15) -> str:
         detail = (
             result.stderr.strip()
             or result.stdout.strip()
-            or f"adb exited with {result.returncode}"
+            or f"adb הסתיים עם קוד {result.returncode}"
         )
         raise RuntimeError(detail)
     return result.stdout
@@ -515,10 +515,19 @@ def build_finder_url(report: dict[str, object], base: str = FINDER_BASE) -> str:
     return f"{base}?{query}" if query else base
 
 
+UNKNOWN_HE = "לא ידוע"
+
+
+def display_value(value: object, fallback: str = UNKNOWN_HE) -> str:
+    """Render a report value for the Hebrew UI; raw unknown stays in JSON."""
+    text = "" if value is None else str(value).strip()
+    return fallback if text.lower() in ("", "unknown") else text
+
+
 def human_kernel(report: dict[str, object]) -> str:
     kernel = report.get("kernel", {})
     if not isinstance(kernel, dict) or not kernel.get("version"):
-        return str(kernel.get("raw") or "unknown") if isinstance(kernel, dict) else "unknown"
+        return display_value(kernel.get("raw")) if isinstance(kernel, dict) else UNKNOWN_HE
     parts = [f"{kernel['version']} ({kernel['branch']})"]
     if kernel.get("rc"):
         parts.append(f"rc{kernel['rc']}")
@@ -556,40 +565,41 @@ def human_summary(report: dict[str, object]) -> str:
         intelligence = {}
 
     def show(value: object) -> str:
-        text = "" if value is None else str(value).strip()
-        return text or "unknown"
+        return display_value(value)
 
     lines = [
-        f"Serial:       {show(report.get('serial'))}",
-        f"Device:       {show(device.get('manufacturer_raw'))} "
+        f"מספר סידורי: {show(report.get('serial'))}",
+        f"מכשיר: {show(device.get('manufacturer_raw'))} "
         f"{show(device.get('model'))} ({show(device.get('device'))})",
-        f"Chipset:      {show(device.get('chipset'))}",
-        f"Android:      {show(android.get('release'))} (SDK {show(android.get('sdk'))})",
-        f"Patch:        {show(android.get('security_patch'))}",
-        f"Kernel:       {human_kernel(report)}",
+        f"צ'יפסט: {show(device.get('chipset'))}",
+        f"אנדרואיד: {show(android.get('release'))} (SDK {show(android.get('sdk'))})",
+        f"טלאי אבטחה: {show(android.get('security_patch'))}",
+        f"קרנל: {human_kernel(report)}",
     ]
     if intelligence:
         class_label = show(intelligence.get("device_class"))
         dyn = show(intelligence.get("dynamic_partitions"))
         vab = show(intelligence.get("virtual_ab"))
         slot = show(intelligence.get("current_slot"))
-        lines.append(f"Class:        {class_label}")
-        lines.append(f"Dynamic/VAB:  {dyn} / {vab}   slot: {slot}")
+        lines.append(f"סוג מכשיר: {class_label}")
+        lines.append(f"דינמיות/VAB: {dyn} / {vab}   סלוט: {slot}")
     if partitions:
         slots = partitions.get("ab_slots") or []
-        scheme = "/".join(map(str, slots)) if slots else "A-only or unknown"
-        lines.append(f"Partitions:   {show(partitions.get('count'))} entries, slots {scheme}")
+        scheme = "/".join(map(str, slots)) if slots else "A בלבד או לא ידוע"
+        lines.append(f"מחיצות: {show(partitions.get('count'))} רשומות, סלוטים {scheme}")
         boot = partitions.get("boot_related") or []
-        lines.append(f"Boot-related: {', '.join(map(str, boot)) if boot else 'none recognized'}")
+        lines.append(
+            f"מחיצות boot: {', '.join(map(str, boot)) if boot else 'לא זוהתה אף מחיצה מוכרת'}"
+        )
         boot_bytes = partitions.get("boot_related_bytes") or 0
         if boot_bytes:
-            lines.append(f"Boot size:    {human_bytes(int(boot_bytes))} (boot-related partitions)")
+            lines.append(f"גודל boot: {human_bytes(int(boot_bytes))} (מחיצות boot קשורות)")
     if security:
         lines.extend(
             [
-                f"SELinux:      {show(security.get('selinux'))}",
-                f"Verified boot:{' ' + show(security.get('verified_boot_state')) if security.get('verified_boot_state') else ' unknown'}",
-                f"BL locked:    {show(security.get('bootloader_locked'))}",
+                f"SELinux: {show(security.get('selinux'))}",
+                f"אתחול מאומת: {show(security.get('verified_boot_state'))}",
+                f"Bootloader נעול: {show(security.get('bootloader_locked'))}",
             ]
         )
     return "\n".join(lines)
@@ -638,12 +648,12 @@ def _pick_device(serial: str | None) -> str:
     devices = list_devices()
     if not devices:
         raise RuntimeError(
-            "No authorized device found. Enable USB debugging and accept the ADB prompt."
+            "לא נמצא מכשיר מאושר. הפעילו ניפוי שגיאות USB ואשרו את בקשת ה-ADB."
         )
     if serial:
         known = {item["serial"] for item in devices}
         if serial not in known:
-            raise RuntimeError(f"Device {serial} is not connected/authorized.")
+            raise RuntimeError(f"המכשיר {serial} אינו מחובר או אינו מאושר.")
         return serial
     return devices[0]["serial"]
 
@@ -692,48 +702,50 @@ def run_gui() -> int:
         )
     except ImportError:
         print(
-            "PySide6 is not installed. Run `pip install -r requirements.txt`, "
-            "or use `python main.py --cli`.",
+            "PySide6 אינו מותקן. הריצו `pip install -r requirements.txt`, "
+            "או השתמשו ב-`python main.py --cli`.",
             file=sys.stderr,
         )
         return 3
 
+    from PySide6.QtCore import Qt
+
     class MainWindow(QMainWindow):
         def __init__(self) -> None:
             super().__init__()
-            self.setWindowTitle(f"{APP_NAME} — Device Inspector {VERSION}")
+            self.setWindowTitle(f"ערכת כלי Root — בודק מכשירים {VERSION}")
             self.resize(820, 560)
             self.report: dict[str, object] | None = None
             self.devices: list[dict[str, str]] = []
 
             self.status = QLabel(
-                "Read-only inspection. Connect a device you own and enable USB debugging."
+                "בדיקה בקריאה בלבד. חברו מכשיר שבבעלותכם והפעילו ניפוי שגיאות USB."
             )
             self.status.setWordWrap(True)
 
             self.device_box = QComboBox()
             self.device_box.setMinimumWidth(260)
-            self.refresh_button = QPushButton("Detect devices")
-            self.inspect_button = QPushButton("Inspect selected device")
-            self.export_button = QPushButton("Export JSON report")
-            self.finder_button = QPushButton("Open in Finder")
-            self.copy_button = QPushButton("Copy Finder link")
-            self.deep_box = QCheckBox("Deep scan (partitions + security, read-only)")
+            self.refresh_button = QPushButton("זיהוי מכשירים")
+            self.inspect_button = QPushButton("בדיקת המכשיר הנבחר")
+            self.export_button = QPushButton("ייצוא דוח JSON")
+            self.finder_button = QPushButton("פתיחה ב-Finder")
+            self.copy_button = QPushButton("העתקת קישור ל-Finder")
+            self.deep_box = QCheckBox("סריקה עמוקה (מחיצות + אבטחה, בקריאה בלבד)")
             self.deep_box.setToolTip(
-                "Runs only `ls -l /dev/block/by-name/` and `getenforce`; "
-                "no partition is opened or copied."
+                "מריץ רק `ls -l /dev/block/by-name/` ו-`getenforce`; "
+                "אף מחיצה אינה נפתחת או מועתקת."
             )
             self.export_button.setEnabled(False)
             self.finder_button.setEnabled(False)
             self.copy_button.setEnabled(False)
 
             self.table = QTableWidget(0, 2)
-            self.table.setHorizontalHeaderLabels(["Property", "Value"])
+            self.table.setHorizontalHeaderLabels(["מאפיין", "ערך"])
             self.table.horizontalHeader().setStretchLastSection(True)
             self.table.setEditTriggers(QTableWidget.NoEditTriggers)
 
             device_row = QHBoxLayout()
-            device_row.addWidget(QLabel("Device:"))
+            device_row.addWidget(QLabel("מכשיר:"))
             device_row.addWidget(self.device_box, 1)
             device_row.addWidget(self.refresh_button)
 
@@ -777,11 +789,11 @@ def run_gui() -> int:
                     label += f" — {item['model']}"
                 self.device_box.addItem(label, item["serial"])
             if self.devices:
-                self.status.setText(f"Found {len(self.devices)} authorized device(s).")
+                self.status.setText(f"נמצאו {len(self.devices)} מכשירים מאושרים.")
                 self.inspect_button.setEnabled(True)
             else:
                 self.status.setText(
-                    "No authorized devices found. Check USB debugging and the ADB prompt."
+                    "לא נמצאו מכשירים מאושרים. בדקו ניפוי שגיאות USB ואשרו את בקשת ה-ADB."
                 )
                 self.inspect_button.setEnabled(False)
 
@@ -797,7 +809,7 @@ def run_gui() -> int:
             try:
                 self.report = collect_report(serial, deep=self.deep_box.isChecked())
             except (RuntimeError, subprocess.SubprocessError) as exc:
-                QMessageBox.critical(self, "Inspection failed", str(exc))
+                QMessageBox.critical(self, "הבדיקה נכשלה", str(exc))
                 return
             rows = _report_rows(self.report)
             self.table.setRowCount(0)
@@ -805,9 +817,9 @@ def run_gui() -> int:
                 row = self.table.rowCount()
                 self.table.insertRow(row)
                 self.table.setItem(row, 0, QTableWidgetItem(key))
-                self.table.setItem(row, 1, QTableWidgetItem(value or "(empty)"))
-            mode = "deep read-only" if self.deep_box.isChecked() else "read-only"
-            self.status.setText(f"Inspection complete ({mode}): {serial}")
+                self.table.setItem(row, 1, QTableWidgetItem(value or "(ריק)"))
+            mode = "סריקה עמוקה בקריאה בלבד" if self.deep_box.isChecked() else "קריאה בלבד"
+            self.status.setText(f"הבדיקה הושלמה ({mode}): {serial}")
             self._set_actions(True)
 
         def export_report(self) -> None:
@@ -815,17 +827,17 @@ def run_gui() -> int:
                 return
             path, _ = QFileDialog.getSaveFileName(
                 self,
-                "Save diagnostic report",
+                "שמירת דוח אבחון",
                 "device-report.json",
-                "JSON files (*.json)",
+                "קובצי JSON (*.json)",
             )
             if not path:
                 return
             try:
                 write_report(self.report, Path(path))
-                self.status.setText(f"Report saved: {path}")
+                self.status.setText(f"הדוח נשמר: {path}")
             except OSError as exc:
-                QMessageBox.critical(self, "Export failed", str(exc))
+                QMessageBox.critical(self, "הייצוא נכשל", str(exc))
 
         def open_finder(self) -> None:
             if not self.report:
@@ -836,7 +848,7 @@ def run_gui() -> int:
             if not self.report:
                 return
             QApplication.clipboard().setText(build_finder_url(self.report))
-            self.status.setText("Finder link copied to clipboard.")
+            self.status.setText("קישור ה-Finder הועתק ללוח.")
 
     def _report_rows(report: dict[str, object]) -> list[tuple[str, str]]:
         device = report.get("device", {})
@@ -846,31 +858,31 @@ def run_gui() -> int:
         if not isinstance(android, dict):
             android = {}
         rows = [
-            ("Serial", str(report.get("serial") or "")),
-            ("Manufacturer", str(device.get("manufacturer_raw") or "")),
-            ("Model", str(device.get("model") or "")),
-            ("Codename", str(device.get("device") or "")),
+            ("מספר סידורי", str(report.get("serial") or "")),
+            ("יצרן", str(device.get("manufacturer_raw") or "")),
+            ("דגם", str(device.get("model") or "")),
+            ("שם קוד", str(device.get("device") or "")),
             ("SoC", " ".join(
                 part for part in (device.get("soc_manufacturer"), device.get("soc_model")) if part
             )),
-            ("Chipset (Finder)", str(device.get("chipset") or "unknown")),
-            ("Android", str(android.get("release") or "")),
+            ("צ'יפסט (Finder)", display_value(device.get("chipset"))),
+            ("אנדרואיד", str(android.get("release") or "")),
             ("SDK", str(android.get("sdk") or "")),
-            ("Security patch", str(android.get("security_patch") or "")),
-            ("Build ID", str(android.get("build_id") or "")),
-            ("Fingerprint", str(android.get("fingerprint") or "")),
+            ("טלאי אבטחה", str(android.get("security_patch") or "")),
+            ("מזהה build", str(android.get("build_id") or "")),
+            ("טביעת אצבע (fingerprint)", str(android.get("fingerprint") or "")),
             ("ABI", str(device.get("abi") or "")),
-            ("Kernel", human_kernel(report)),
-            ("Collected", str(report.get("collected_at") or "")),
+            ("קרנל", human_kernel(report)),
+            ("נאסף", str(report.get("collected_at") or "")),
         ]
         intelligence = report.get("intelligence", {})
         if isinstance(intelligence, dict) and intelligence:
             rows.extend(
                 [
-                    ("Device class", str(intelligence.get("device_class") or "unknown")),
-                    ("Dynamic partitions", str(intelligence.get("dynamic_partitions") or "unknown")),
-                    ("Virtual A/B", str(intelligence.get("virtual_ab") or "unknown")),
-                    ("Current slot", str(intelligence.get("current_slot") or "unknown")),
+                    ("סוג מכשיר", display_value(intelligence.get("device_class"))),
+                    ("מחיצות דינמיות", display_value(intelligence.get("dynamic_partitions"))),
+                    ("Virtual A/B", display_value(intelligence.get("virtual_ab"))),
+                    ("סלוט נוכחי", display_value(intelligence.get("current_slot"))),
                 ]
             )
         partitions = report.get("partitions", {})
@@ -879,47 +891,65 @@ def run_gui() -> int:
             boot = partitions.get("boot_related") or []
             rows.extend(
                 [
-                    ("Partitions", f"{partitions.get('count', 0)} entries"),
-                    ("A/B slots", "/".join(map(str, slots)) if slots else "A-only or unknown"),
-                    ("Boot-related", ", ".join(map(str, boot)) if boot else "none recognized"),
+                    ("מחיצות", f"{partitions.get('count', 0)} רשומות"),
+                    ("סלוטי A/B", "/".join(map(str, slots)) if slots else "A בלבד או לא ידוע"),
+                    ("מחיצות boot", ", ".join(map(str, boot)) if boot else "לא זוהתה אף מחיצה מוכרת"),
                 ]
             )
         security = report.get("security", {})
         if isinstance(security, dict) and security:
             rows.extend(
                 [
-                    ("SELinux", str(security.get("selinux") or "unknown")),
-                    ("Verified boot", str(security.get("verified_boot_state") or "unknown")),
-                    ("Bootloader locked", str(security.get("bootloader_locked") or "unknown")),
-                    ("AVB version", str(security.get("avb_version") or "unknown")),
+                    ("SELinux", display_value(security.get("selinux"))),
+                    ("אתחול מאומת", display_value(security.get("verified_boot_state"))),
+                    ("Bootloader נעול", display_value(security.get("bootloader_locked"))),
+                    ("גרסת AVB", display_value(security.get("avb_version"))),
                 ]
             )
         return rows
 
     app = QApplication(sys.argv)
+    app.setLayoutDirection(Qt.LayoutDirection.RightToLeft)
     window = MainWindow()
     window.show()
     return app.exec()
 
 
+class HebrewArgumentParser(argparse.ArgumentParser):
+    def format_usage(self) -> str:
+        return super().format_usage().replace("usage: ", "שימוש: ", 1)
+
+    def format_help(self) -> str:
+        return super().format_help().replace("usage: ", "שימוש: ", 1)
+
+
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description="Read-only Android device inspector")
-    parser.add_argument("--cli", action="store_true", help="print JSON instead of opening the GUI")
-    parser.add_argument("--serial", help="target a specific adb serial")
-    parser.add_argument("--export", type=Path, help="write the JSON report to this path")
-    parser.add_argument("--finder", action="store_true", help="print the Finder URL")
+    parser = HebrewArgumentParser(
+        description="בודק מכשירי Android בקריאה בלבד", add_help=False
+    )
+    parser._optionals.title = "אפשרויות"
+    parser.add_argument("-h", "--help", action="help", help="הצגת עזרה זו ויציאה")
+    parser.add_argument("--cli", action="store_true", help="הדפסת JSON במקום פתיחת ממשק גרפי")
+    parser.add_argument("--serial", help="בחירת מספר סידורי ספציפי של מכשיר ADB")
+    parser.add_argument("--export", type=Path, help="כתיבת דוח ה-JSON לנתיב הזה")
+    parser.add_argument("--finder", action="store_true", help="הדפסת קישור Finder")
     parser.add_argument(
         "--deep",
         action="store_true",
-        help="also enumerate boot-related partitions and security posture (read-only)",
+        help="מניית מחיצות boot קשורות ומצב אבטחה (בקריאה בלבד)",
     )
     parser.add_argument(
-        "--summary", action="store_true", help="print a short human-readable summary"
+        "--summary", action="store_true", help="הדפסת תקציר קצר וקריא"
     )
     parser.add_argument(
-        "--open-finder", action="store_true", help="open the Finder URL in the browser"
+        "--open-finder", action="store_true", help="פתיחת קישור Finder בדפדפן"
     )
-    parser.add_argument("--version", action="version", version=f"{APP_NAME} {VERSION}")
+    parser.add_argument(
+        "--version",
+        action="version",
+        version=f"ערכת כלי Root {VERSION}",
+        help="הצגת הגרסה ויציאה",
+    )
     return parser.parse_args(argv)
 
 
