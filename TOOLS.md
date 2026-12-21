@@ -213,7 +213,7 @@
 | **יתרון** | מסלול אופליין ללא adb/שיזוקו |
 | **חיסרון** | תהליך רב-שלבי עם תזמון קריטי; SELinux נשאר enforcing |
 | **תיעוד** | [docs/unisoc-su.md](docs/unisoc-su.md) |
-| **באפליקציה** | נתמך חלקית — הסעיף **Root access (Unisoc-SU)** בודק תאימות (Android ≤13, `com.sprd.engineermode`, `com.sammy.systools`), פותח את EngineerMode/החייגן, מתחבר ל-system shell ש-EngineerMode חושף ב-`127.0.0.1:1234` (מאמת דומיין `u:r:sprd_engineermode_app`), מריץ את `unisoc-su.sh` המוצמד לפי commit ו-SHA-256 ומעביר פקודות ל-`cli-pie` (`cmd_skt`). שלבי ההפעלה ב-EngineerMode נשארים ידניים. root זמני בלבד. |
+| **באפליקציה** | נתמך חלקית — הסעיף **Root access (Unisoc-SU)** בודק תאימות (Android ≤13, `com.sprd.engineermode`, `com.sammy.systools`), פותח את EngineerMode (פעילות ראשית מפורשת או העתקת `am start -n com.sprd.engineermode/com.sprd.engineermode.EngineerModeActivity` ל-ADB/shell)/החייגן, מתחבר ל-system shell ש-EngineerMode חושף ב-`127.0.0.1:1234` (מאמת דומיין `u:r:sprd_engineermode_app`), מריץ את `unisoc-su.sh` המוצמד לפי commit ו-SHA-256 ומעביר פקודות ל-`cli-pie` (`cmd_skt`). שלבי ההפעלה ב-EngineerMode נשארים ידניים. root זמני בלבד. |
 
 ### 14. MiTV4 / Amlogic Mali-400 Utgard LPE (ללא CVE)
 

@@ -178,6 +178,19 @@ class AndroidRootFeatureTests(unittest.TestCase):
         self.assertIn("Enter command (type 'exit' to quit):", source)
         self.assertIn("MAX_ROOT_COMMAND_BYTES", source)
 
+    def test_unisoc_am_start_and_explicit_activity_are_wired(self):
+        runner = (JAVA_DIR / "UnisocSuRunner.java").read_text(encoding="utf-8")
+        self.assertIn('"com.sprd.engineermode.EngineerModeActivity"', runner)
+        self.assertIn(
+            '"am start -n com.sprd.engineermode/com.sprd.engineermode.EngineerModeActivity"',
+            runner)
+        self.assertIn('"adb shell " + AM_START_COMMAND', runner)
+        activity = (JAVA_DIR / "MainActivity.java").read_text(encoding="utf-8")
+        self.assertIn("ComponentName(UnisocSuRunner.ENGINEERMODE_PACKAGE", activity)
+        self.assertIn("getLaunchIntentForPackage", activity)
+        self.assertIn("ADB_AM_START_COMMAND", activity)
+        self.assertIn("AM_START_COMMAND", activity)
+
     def test_unisoc_docs_match_pinned_provenance(self):
         doc = (DOCS_DIR / "unisoc-su.md").read_text(encoding="utf-8")
         self.assertIn("f0085dd58feec1cbf05a7be7ce924afbee757fe6bbe00967bacd2499377323d7", doc)

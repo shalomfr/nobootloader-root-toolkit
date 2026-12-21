@@ -77,8 +77,16 @@ it:
 1. On newer models, run the upstream `UnisocEngSyshell_Enabler_Script.sh` from
    adb or Shizuku (it also disables OTA apps; review it first).
 2. Dial `*#*#83781#*#*` — the app's "Dial EngineerMode code" button opens the
-   dialer with the code filled in — or use "Open EngineerMode" when the
-   package exposes a launch intent.
+   dialer with the code filled in — or use "Open EngineerMode": it tries the
+   explicit main activity `com.sprd.engineermode/.EngineerModeActivity`
+   (`MAIN`/`DEFAULT` in EngineerMode's manifest) and falls back to the package's
+   launcher intent. With ADB you can also start it directly:
+   "Copy am start (ADB)" copies
+   `adb shell am start -n com.sprd.engineermode/com.sprd.engineermode.EngineerModeActivity`,
+   and
+   "Copy am start (shell)" copies the same `am start` line for `adb shell` or
+   Shizuku `rish`. The "Adb shell" activity is opened from EngineerMode's own
+   UI; its class name differs between builds, so the app does not hard-code it.
 3. In EngineerMode's "Adb shell" activity, run the reverse-shell listener.
    "Copy listener cmd" copies `nc -s 127.0.0.1 -p 1234 -L sh -l`; "Copy toybox
    listener" copies the `toybox nc` variant, and "Copy setprop cmd" copies

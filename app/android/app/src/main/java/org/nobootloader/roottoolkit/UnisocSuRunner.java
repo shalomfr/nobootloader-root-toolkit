@@ -27,6 +27,7 @@ import java.util.Locale;
 final class UnisocSuRunner {
 
     static final String ENGINEERMODE_PACKAGE = "com.sprd.engineermode";
+    static final String ENGINEERMODE_ACTIVITY = "com.sprd.engineermode.EngineerModeActivity";
     static final String SYSTOOLS_PACKAGE = "com.sammy.systools";
 
     /** Pinned to Skorpion96/unisoc-su commit d8626399 (2026-11-02). */
@@ -42,6 +43,11 @@ final class UnisocSuRunner {
     static final String TOYBOX_LISTENER_COMMAND = "toybox nc -s 127.0.0.1 -p 1234 -L sh -l";
     static final String SETPROP_COMMAND = "setprop persist.sys.cmdservice.enable enable";
     static final String ENGINEERMODE_CODE = "*#*#83781#*#*";
+
+    /** Main activity declared with MAIN/DEFAULT by EngineerMode; also launchable with am start. */
+    static final String AM_START_COMMAND =
+            "am start -n com.sprd.engineermode/com.sprd.engineermode.EngineerModeActivity";
+    static final String ADB_AM_START_COMMAND = "adb shell " + AM_START_COMMAND;
 
     private static final int TIMEOUT_MS = 20000;
     private static volatile String cachedScript;

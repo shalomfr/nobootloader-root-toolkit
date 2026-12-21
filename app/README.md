@@ -22,7 +22,8 @@ MediaTek devices to get temporary root and execute commands in that shell; the
 binary is fetched at runtime, or staged into the APK by an opt-in
 `-PbundleMtkSu=true` build for offline devices. It can also drive **unisoc-su**
 on compatible Unisoc devices (Android 13 or older): it checks compatibility,
-opens EngineerMode or its dialer code, connects to the EngineerMode reverse
+opens EngineerMode (explicit main activity, its launcher intent, or the copied
+`am start` command over ADB/shell) or its dialer code, connects to the EngineerMode reverse
 shell on `127.0.0.1:1234`, runs the pinned upstream `unisoc-su.sh` (verified by
 SHA-256) and forwards commands to the `cli-pie` cmd_services root client. The
 EngineerMode preparation steps stay manual. The module runs from Android 4.2
@@ -72,7 +73,7 @@ app/
   desktop/                 # Python 3.11+ / PySide6 control center
     main.py                # ADB inspection, partitions, security, JSON report, Finder, CLI
     requirements.txt
-    tests/                 # 57 pure unit tests (no ADB, no PySide6)
+    tests/                 # 58 pure unit tests (no ADB, no PySide6)
   android/                 # Java companion: build info + on-device tool catalog
     settings.gradle.kts
     build.gradle.kts

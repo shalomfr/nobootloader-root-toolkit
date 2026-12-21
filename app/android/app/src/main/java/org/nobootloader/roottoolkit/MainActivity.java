@@ -2,8 +2,10 @@ package org.nobootloader.roottoolkit;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.content.ActivityNotFoundException;
 import android.content.ClipData;
 import android.content.ClipboardManager;
+import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.graphics.Typeface;
@@ -318,11 +320,12 @@ public final class MainActivity extends Activity {
         TextView hint = new TextView(this);
         hint.setText("Unisoc/Spreadtrum devices up to Android 13. The EngineerMode steps stay "
                 + "manual: run the upstream enabler with adb/Shizuku on newer models if needed, "
-                + "open EngineerMode, start the reverse shell from its Adb shell activity, then "
-                + "use the buttons here. The app connects to 127.0.0.1:1234 as the system user, "
-                + "runs the pinned upstream unisoc-su.sh (SHA-256 verified) and forwards "
-                + "commands to the cmd_services root client. Root is temporary, SELinux stays "
-                + "enforcing, and no binary or script is bundled in the APK.");
+                + "open EngineerMode (the button tries its main activity; with ADB you can also "
+                + "copy and run the am start command), start the reverse shell from its Adb shell "
+                + "activity, then use the buttons here. The app connects to 127.0.0.1:1234 as the "
+                + "system user, runs the pinned upstream unisoc-su.sh (SHA-256 verified) and "
+                + "forwards commands to the cmd_services root client. Root is temporary, SELinux "
+                + "stays enforcing, and no binary or script is bundled in the APK.");
         hint.setTextSize(13);
         layout.addView(hint);
 
@@ -341,17 +344,25 @@ public final class MainActivity extends Activity {
         LinearLayout row2 = new LinearLayout(this);
         row2.setOrientation(LinearLayout.HORIZONTAL);
         addDialogButton(row2, "Dial EngineerMode code", v -> dialCode(UnisocSuRunner.ENGINEERMODE_CODE));
-        addDialogButton(row2, "Copy listener cmd", v -> copyText("EngineerMode listener command",
-                UnisocSuRunner.LISTENER_COMMAND));
+        addDialogButton(row2, "Copy am start (ADB)", v -> copyText("ADB am start command",
+                UnisocSuRunner.ADB_AM_START_COMMAND));
         layout.addView(row2);
 
         LinearLayout row3 = new LinearLayout(this);
         row3.setOrientation(LinearLayout.HORIZONTAL);
-        addDialogButton(row3, "Copy setprop cmd", v -> copyText("cmd_services setprop",
-                UnisocSuRunner.SETPROP_COMMAND));
-        addDialogButton(row3, "Copy toybox listener", v -> copyText("EngineerMode toybox listener",
-                UnisocSuRunner.TOYBOX_LISTENER_COMMAND));
+        addDialogButton(row3, "Copy am start (shell)", v -> copyText("Shell am start command",
+                UnisocSuRunner.AM_START_COMMAND));
+        addDialogButton(row3, "Copy listener cmd", v -> copyText("EngineerMode listener command",
+                UnisocSuRunner.LISTENER_COMMAND));
         layout.addView(row3);
+
+        LinearLayout row4 = new LinearLayout(this);
+        row4.setOrientation(LinearLayout.HORIZONTAL);
+        addDialogButton(row4, "Copy setprop cmd", v -> copyText("cmd_services setprop",
+                UnisocSuRunner.SETPROP_COMMAND));
+        addDialogButton(row4, "Copy toybox listener", v -> copyText("EngineerMode toybox listener",
+                UnisocSuRunner.TOYBOX_LISTENER_COMMAND));
+        layout.addView(row4);
 
         unisocCommand = new EditText(this);
         unisocCommand.setSingleLine(true);
@@ -359,22 +370,22 @@ public final class MainActivity extends Activity {
         unisocCommand.setHint("Command for the system shell or the cmd_skt root client");
         layout.addView(unisocCommand);
 
-        LinearLayout row4 = new LinearLayout(this);
-        row4.setOrientation(LinearLayout.HORIZONTAL);
-        addDialogButton(row4, "Run command", v -> runUnisocCommand());
-        addDialogButton(row4, "Connect shell", v -> connectUnisoc());
-        layout.addView(row4);
-
         LinearLayout row5 = new LinearLayout(this);
         row5.setOrientation(LinearLayout.HORIZONTAL);
+        addDialogButton(row5, "Run command", v -> runUnisocCommand());
+        addDialogButton(row5, "Connect shell", v -> connectUnisoc());
+        layout.addView(row5);
+
+        LinearLayout row6 = new LinearLayout(this);
+        row6.setOrientation(LinearLayout.HORIZONTAL);
         unisocRootButton = new Button(this);
         unisocRootButton.setAllCaps(false);
         unisocRootButton.setText("Enter root shell (unisoc-su.sh)");
         unisocRootButton.setOnClickListener(v -> toggleUnisocRoot());
-        row5.addView(unisocRootButton, new LinearLayout.LayoutParams(
+        row6.addView(unisocRootButton, new LinearLayout.LayoutParams(
                 0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
-        addDialogButton(row5, "Disconnect", v -> disconnectUnisoc());
-        layout.addView(row5);
+        addDialogButton(row6, "Disconnect", v -> disconnectUnisoc());
+        layout.addView(row6);
 
         unisocOutput = new TextView(this);
         unisocOutput.setTextSize(12);
@@ -517,19 +528,28 @@ public final class MainActivity extends Activity {
     }
 
     private void openEngineerMode() {
+        Intent explicit = new Intent(Intent.ACTION_MAIN);
+        explicit.addCategory(Intent.CATEGORY_DEFAULT);
+        explicit.setComponent(new ComponentName(UnisocSuRunner.ENGINEERMODE_PACKAGE,
+                UnisocSuRunner.ENGINEERMODE_ACTIVITY));
+        try {
+            startActivity(explicit);
+            return;
+        } catch (ActivityNotFoundException | SecurityException exc) {
+            // Hidden or blocked activity on this build; try the launcher intent below.
+        }
         Intent launch = getPackageManager()
                 .getLaunchIntentForPackage(UnisocSuRunner.ENGINEERMODE_PACKAGE);
-        if (launch == null) {
-            Toast.makeText(this, "EngineerMode has no launcher activity; use the dialer code",
-                    Toast.LENGTH_LONG).show();
-            return;
+        if (launch != null) {
+            try {
+                startActivity(launch);
+                return;
+            } catch (RuntimeException exc) {
+                // Fall through to the manual alternatives.
+            }
         }
-        try {
-            startActivity(launch);
-        } catch (RuntimeException exc) {
-            Toast.makeText(this, "Cannot open EngineerMode: " + exc.getMessage(),
-                    Toast.LENGTH_SHORT).show();
-        }
+        Toast.makeText(this, "Cannot open EngineerMode directly; dial the code or run the "
+                + "copied am start command via ADB", Toast.LENGTH_LONG).show();
     }
 
     private void dialCode(String code) {
