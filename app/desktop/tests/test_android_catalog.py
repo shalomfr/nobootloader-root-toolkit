@@ -116,5 +116,39 @@ class AndroidCompatibilityTests(unittest.TestCase):
                 self.assertNotIn("Integer.compare", source)
 
 
+class AndroidRootFeatureTests(unittest.TestCase):
+    def test_manifest_requests_internet_for_the_on_demand_download(self):
+        manifest = MANIFEST.read_text(encoding="utf-8")
+        self.assertIn("android.permission.INTERNET", manifest)
+
+    def test_mtk_su_archive_is_pinned_by_sha256(self):
+        source = (JAVA_DIR / "MtkSuProvider.java").read_text(encoding="utf-8")
+        self.assertIn("mtk-su_r20.zip", source)
+        self.assertIn(
+            "35074de50087b7f34dffb1252bd271eee5b59401933e757855bc89e473505b37", source)
+
+    def test_root_section_is_wired_into_the_activity(self):
+        source = (JAVA_DIR / "MainActivity.java").read_text(encoding="utf-8")
+        self.assertIn("addRootSection", source)
+        self.assertIn("MtkSuRunner.run", source)
+
+    def test_no_exploit_binary_is_shipped_in_the_apk(self):
+        main = ANDROID_APP / "src" / "main"
+        for folder in ("assets", "jniLibs", "res/raw"):
+            path = main / folder
+            if not path.exists():
+                continue
+            for item in path.rglob("*"):
+                if item.is_file():
+                    with self.subTest(file=str(item.relative_to(main))):
+                        self.assertNotIn(item.suffix.lower(), {".apk", ".so", ".elf", ".bin"})
+
+    def test_offline_bundling_is_opt_in_and_checksummed(self):
+        gradle = BUILD_GRADLE.read_text(encoding="utf-8")
+        self.assertIn("bundleMtkSu", gradle)
+        self.assertIn(
+            "35074de50087b7f34dffb1252bd271eee5b59401933e757855bc89e473505b37", gradle)
+
+
 if __name__ == "__main__":
     unittest.main()

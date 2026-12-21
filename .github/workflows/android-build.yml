@@ -41,3 +41,16 @@ jobs:
           name: root-toolkit-companion-debug
           path: app/android/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
+
+      # Bundles the checksum-verified mtk-su binaries as assets so the APK keeps
+      # working on devices without network access. Built on Linux, where the
+      # binaries are not quarantined by Windows Defender.
+      - name: Assemble offline APK (bundled mtk-su)
+        run: gradle clean assembleDebug --no-daemon -PbundleMtkSu=true
+
+      - name: Upload offline APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: root-toolkit-companion-debug-offline
+          path: app/android/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error

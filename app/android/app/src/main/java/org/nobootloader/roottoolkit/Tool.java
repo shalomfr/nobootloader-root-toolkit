@@ -145,9 +145,10 @@ public final class Tool {
                 text.append("• ").append(requirement).append('\n');
             }
         }
-        text.append("\nCatalog entry only: no exploit code or binaries are bundled. ")
-                .append("A matching build is not proof of compatibility — confirm with the Finder ")
-                .append("and the upstream project before running anything.");
+        text.append("\nCatalog entry only: the app ships no tool code. MTK-SU is the one ")
+                .append("binary it can run, and only after verifying it. A matching build is ")
+                .append("not proof of compatibility — confirm with the Finder and the upstream ")
+                .append("project before running anything.");
         return text.toString();
     }
 }

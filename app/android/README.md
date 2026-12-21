@@ -3,7 +3,7 @@
 A companion for on-device, user-authorized diagnostics and for browsing the
 repository's documented tool catalog from the phone itself.
 
-## Scope (v0.3)
+## Scope (v0.4)
 
 - Display device/build information: manufacturer, model, codename, Android,
   SDK, security patch, SoC (API 31+), kernel, ABI, build ID.
@@ -16,8 +16,48 @@ repository's documented tool catalog from the phone itself.
 - Open an installed tool by verified package name only (currently just
   `com.littlecodesauce.oplusroot` for Oplus Multi Root); the app never installs
   or launches anything by an unverified name.
+- Detect an already installed root manager (Magisk, KernelSU, APatch, `su`).
+- Run **mtk-su** on compatible MediaTek devices to obtain temporary root, and
+  run user-entered commands in that root shell (see below).
 - Clearly report unavailable permissions instead of attempting hidden privilege
   escalation.
+
+## MTK-SU temporary root
+
+The **Root access (MTK-SU)** section runs the exploit documented in
+[`docs/mtk-su.md`](../../docs/mtk-su.md) on MediaTek devices running Android 9
+or older. It provides temporary root: the shell runs as uid 0 until the process
+ends, and everything is lost on reboot. No SU manager is installed and no
+partition is modified.
+
+Two build modes are supported:
+
+| Build | Behaviour |
+|---|---|
+| default | Fetches `mtk-su_r20.zip` on first use, verifies its SHA-256, then runs it. Needs network access once. |
+| `-PbundleMtkSu=true` | Stages the checksum-verified binary as an asset, so the APK works on offline devices. |
+
+The archive is pinned in `MtkSuProvider.java` and in the Gradle task:
+
+```
+https://raw.githubusercontent.com/pikpikcu/mtk-su/master/mtk-su_r20.zip
+SHA-256 35074de50087b7f34dffb1252bd271eee5b59401933e757855bc89e473505b37
+```
+
+A mismatch aborts the operation before anything is executed. The binaries are
+**never committed to the repository**: the upstream project declares no license,
+and antivirus engines classify them as `Exploit:Linux/Mtksu!MTB`, so a
+committed copy would be quarantined and every clone would be flagged. Only the
+opt-in build produces an APK that contains them.
+
+Limits worth knowing before pressing the button:
+
+- MediaTek only, and only kernels that still carry the 2019 flaw. Most devices
+  patched after 2019 are immune, and the app reports that instead of trying.
+- Android 10+ refuses to execute binaries written to app storage, so the runner
+  reports this and stops; the same build on Android 9 still works.
+- `dm-verity` is usually active on Android 6+, so remounting `/system` fails and
+  forcing it can leave the device unusable.
 
 ## Tool catalog
 
@@ -47,7 +87,8 @@ installation — no wrapper is committed:
 
 ```bash
 cd app/android
-gradle assembleDebug      # or open the folder in Android Studio
+gradle assembleDebug                      # or open the folder in Android Studio
+gradle assembleDebug -PbundleMtkSu=true   # offline APK with bundled mtk-su
 ```
 
 If your Android Studio ships a newer AGP, update the version in
@@ -84,11 +125,13 @@ not a measurement of the device.
 
 ## Important
 
-An ordinary Android application cannot silently grant itself root or access
-protected partitions. MTK-specific service or diagnostic operations depend on
-the exact chipset, firmware, permissions, and vendor interfaces. Support will be
-added only for documented, compatible workflows; unverified exploit chains are
-not bundled or triggered automatically.
+An ordinary Android application cannot grant itself root unless a matching
+kernel flaw is present. The diagnostics report never requests root; the MTK-SU
+section asks for it only when you press its button, and only on MediaTek
+hardware it recognises. Root lasts until the process exits and disappears on
+reboot. The app can only target `mtk-su`; all other documented workflows
+(`unisoc-su`, the Qualcomm/Mali drivers, PC-assisted chains) remain catalog
+entries only.
 
 A catalog entry is not proof of compatibility. Always confirm the exact build
 (`uname -r`, model, SPL) in the Finder and the upstream README before running

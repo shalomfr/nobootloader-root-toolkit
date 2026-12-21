@@ -1,4 +1,6 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Used only by the MTK-SU section, which fetches its pinned archive on demand. -->
+    <uses-permission android:name="android.permission.INTERNET" />
     <!-- Needed on Android 11+ so the Finder link can be opened in a browser. -->
     <queries>
         <intent>

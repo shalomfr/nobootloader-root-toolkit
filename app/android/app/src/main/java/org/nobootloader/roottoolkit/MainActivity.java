@@ -12,6 +12,7 @@ import android.os.Bundle;
 import android.view.View;
 import android.widget.Button;
 import android.widget.CheckBox;
+import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -27,12 +28,13 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Read-only device companion.
+ * Device companion and MTK-SU front-end.
  *
- * Shows public build information, exports it as JSON, and hands it to the
- * repository's Finder. It never requests root and never touches protected
- * partitions; anything that needs ADB or elevated privileges is reported as
- * unavailable instead of being attempted.
+ * Shows public build information, exports it as JSON, hands it to the
+ * repository's Finder, and lists the documented tools. The diagnostics stay
+ * read-only and never request root; the separate MTK-SU section can raise the
+ * current shell to uid 0 on compatible MediaTek devices, and only when the user
+ * presses its button.
  */
 public final class MainActivity extends Activity {
 
@@ -45,6 +47,9 @@ public final class MainActivity extends Activity {
     private LinearLayout toolList;
     private TextView toolCount;
     private CheckBox showPc;
+    private TextView rootStatus;
+    private TextView rootOutput;
+    private EditText rootCommand;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -79,6 +84,8 @@ public final class MainActivity extends Activity {
         info.setPadding(0, pad, 0, pad);
         layout.addView(info);
 
+        addRootSection(layout, pad);
+
         TextView catalogTitle = new TextView(this);
         catalogTitle.setText("On-device tool catalog");
         catalogTitle.setTextSize(20);
@@ -90,9 +97,9 @@ public final class MainActivity extends Activity {
         layout.addView(toolCount);
 
         TextView catalogHint = new TextView(this);
-        catalogHint.setText("Descriptive catalog only: no exploit code, APK, binary or kernel "
-                + "module is bundled. Open the upstream repository and confirm the build "
-                + "with the Finder before running anything.");
+        catalogHint.setText("The catalog is descriptive and ships no exploit code or binaries. "
+                + "The MTK-SU section above downloads the upstream binary only when you ask "
+                + "for it. Confirm any other tool with the Finder before running it.");
         catalogHint.setTextSize(13);
         catalogHint.setPadding(0, 0, 0, pad / 2);
         layout.addView(catalogHint);
@@ -215,6 +222,83 @@ public final class MainActivity extends Activity {
                 0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
     }
 
+    private void addRootSection(LinearLayout layout, int pad) {
+        TextView title = new TextView(this);
+        title.setText("Root access (MTK-SU)");
+        title.setTextSize(20);
+        title.setPadding(0, pad, 0, pad / 2);
+        layout.addView(title);
+
+        TextView hint = new TextView(this);
+        hint.setText("Temporary root for MediaTek devices on Android 9 or older. The app "
+                + "verifies the pinned mtk-su r20 archive by SHA-256 and runs it only when "
+                + "you press a button. Root lasts until the process ends and is lost on "
+                + "reboot; no SU manager is installed.");
+        hint.setTextSize(13);
+        layout.addView(hint);
+
+        rootStatus = new TextView(this);
+        rootStatus.setTextSize(14);
+        rootStatus.setText("Press \"Check compatibility\" to inspect this device.");
+        rootStatus.setPadding(0, pad / 2, 0, pad / 2);
+        layout.addView(rootStatus);
+
+        Button check = new Button(this);
+        check.setAllCaps(false);
+        check.setText("Check compatibility");
+        check.setOnClickListener(v -> refreshRootStatus());
+        layout.addView(check);
+
+        rootCommand = new EditText(this);
+        rootCommand.setSingleLine(true);
+        rootCommand.setText("id");
+        rootCommand.setHint("Command to run as root");
+        layout.addView(rootCommand);
+
+        Button run = new Button(this);
+        run.setAllCaps(false);
+        run.setText("Run as root");
+        run.setOnClickListener(v -> runAsRoot());
+        layout.addView(run);
+
+        rootOutput = new TextView(this);
+        rootOutput.setTextSize(12);
+        rootOutput.setTextIsSelectable(true);
+        layout.addView(rootOutput);
+    }
+
+    private void refreshRootStatus() {
+        rootStatus.setText("Checking this device...");
+        new Thread(() -> {
+            String manager = RootDetector.manager();
+            StringBuilder text = new StringBuilder();
+            if (manager.isEmpty()) {
+                text.append("Existing root: not detected");
+            } else {
+                String identity = RootDetector.rootIdentity();
+                text.append("Existing root: ").append(manager);
+                text.append("\n").append(identity.isEmpty()
+                        ? "The su binary did not answer `su -c id`." : identity);
+            }
+            String compatibility = MtkSuRunner.compatibility();
+            text.append("\nMTK-SU: ").append(compatibility.isEmpty()
+                    ? "looks compatible, temporary root may work" : compatibility);
+            String result = text.toString();
+            runOnUiThread(() -> rootStatus.setText(result));
+        }).start();
+    }
+
+    private void runAsRoot() {
+        final String command = rootCommand.getText().toString();
+        rootOutput.setText("Working...");
+        new Thread(() -> {
+            MtkSuRunner.Outcome outcome = MtkSuRunner.run(this, command);
+            String text = (outcome.rooted ? "[root shell] " : "[no root] ")
+                    + "\n" + outcome.output;
+            runOnUiThread(() -> rootOutput.setText(text));
+        }).start();
+    }
+
     private void openUrl(String url) {
         if (url == null || url.trim().isEmpty()) {
             return;
@@ -254,10 +338,11 @@ public final class MainActivity extends Activity {
             text.append("SoC: ").append(soc).append('\n');
         }
         text.append("Kernel: ").append(kernelVersion()).append('\n');
-        text.append("ABI: ").append(primaryAbi()).append('\n');
+        text.append("ABI: ").append(Device.primaryAbi()).append('\n');
         text.append("Build ID: ").append(Build.ID).append("\n\n");
-        text.append("This companion reports public build information only. ")
-                .append("It does not attempt to obtain root or access protected partitions.");
+        text.append("These diagnostics are read-only and never request root. ")
+                .append("The MTK-SU section below can request temporary root on ")
+                .append("compatible MediaTek devices, and only when you press it.");
         return text.toString();
     }
 
@@ -275,19 +360,7 @@ public final class MainActivity extends Activity {
         return patch == null || patch.isEmpty() ? "unknown" : patch;
     }
 
-    /** Build.SUPPORTED_ABIS exists only from API 21; use the legacy field before that. */
-    @SuppressWarnings("deprecation")
-    private static String primaryAbi() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-            String[] abis = Build.SUPPORTED_ABIS;
-            if (abis != null && abis.length > 0 && abis[0] != null && !abis[0].isEmpty()) {
-                return abis[0];
-            }
-        }
-        String abi = Build.CPU_ABI;
-        return abi == null || abi.isEmpty() ? "unknown" : abi;
-    }
-
+    /** Build.SOC_MANUFACTURER / SOC_MODEL exist only from API 31. */
     private static String socLabel() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
             return "";
@@ -345,7 +418,7 @@ public final class MainActivity extends Activity {
             device.put("device", Build.DEVICE);
             device.put("product", Build.PRODUCT);
             device.put("chipset", chipsetKey());
-            device.put("abi", primaryAbi());
+            device.put("abi", Device.primaryAbi());
             android.put("release", Build.VERSION.RELEASE);
             android.put("sdk", Build.VERSION.SDK_INT);
             android.put("security_patch", securityPatch());

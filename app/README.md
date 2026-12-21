@@ -15,10 +15,13 @@ boot, bootloader lock state) using read-only commands only.
 
 The Android companion also ships a descriptive catalog of the 14 documented
 tools, sorted by whether they run fully on-device, partially (port/app exists
-while the official chain needs ADB), or only with a PC. It bundles no exploit
-code and links to upstream repositories and this repo's docs. The module runs
-from Android 4.2 (API 17) and falls back to explicit `unknown` values for build
-fields that older releases do not expose.
+while the official chain needs ADB), or only with a PC. The catalog itself
+bundles no exploit code and links to upstream repositories and this repo's docs.
+On top of it, the app can run **mtk-su** on compatible MediaTek devices to get
+temporary root and execute commands in that shell; the binary is fetched at
+runtime, or staged into the APK by an opt-in `-PbundleMtkSu=true` build for
+offline devices. The module runs from Android 4.2 (API 17) and falls back to
+explicit `unknown` values for build fields that older releases do not expose.
 
 ## Initial goals
 
@@ -48,9 +51,10 @@ fields that older releases do not expose.
 - Show compatibility confidence and known risks; do not claim a method works
   without evidence.
 - Do not guess: unknown properties stay empty and are reported as unknown.
-- The on-device catalog is metadata only; it bundles no exploit code, APK,
-  binary, or kernel module, and never launches a tool by an unverified package
-  name.
+- The on-device catalog is metadata only and never launches a tool by an
+  unverified package name. The only binary the app can run is `mtk-su`, pinned by
+  SHA-256 and either fetched on demand or staged by the opt-in offline build;
+  it is never committed to the repository.
 
 ## Actual layout
 
