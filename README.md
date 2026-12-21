@@ -86,7 +86,7 @@
 
 תיקיית `app/` מכילה כלי עזר שמלווה את התיעוד (והוא אינו חלק מאתר ה-Pages):
 
-- **דסקטופ (Python 3.11+ / PySide6)** — מזהה מכשיר ב-ADB, קורא מאפיינים לקריאה בלבד בקריאה אחת, מפרש את הקרנל, מציג דוח ומפיק JSON. *סריקה עמוקה* (אופציונלית) מוסיפה רשימת מחיצות מ-`/dev/block/by-name` (זיהוי A/B ומחיצות boot), מצב SELinux, verified boot ומצב נעילת bootloader — הכול בקריאה בלבד (`ls`, `getenforce`). כפתור *Open in Finder* (או `--finder`) פותח את מנוע ההתאמה עם `mfr`, `model`, `android`, `kernel`, `chipset` ו-`spl` — רק כשהם ידועים.
+- **דסקטופ (Python 3.11+ / PySide6)** — מזהה מכשיר ב-ADB, קורא מאפיינים לקריאה בלבד בקריאה אחת, מפרש את הקרנל, מציג דוח ומפיק JSON. *סריקה עמוקה* (אופציונלית) מוסיפה רשימת מחיצות מ-`/dev/block/by-name` (זיהוי A/B ומחיצות boot) וגדלים מ-`/proc/partitions`, מצב SELinux, verified boot ומצב נעילת bootloader — הכול בקריאה בלבד (`ls`, `cat /proc/partitions`, `getenforce`). כפתור *Open in Finder* (או `--finder`) פותח את מנוע ההתאמה עם `mfr`, `model`, `android`, `kernel`, `chipset` ו-`spl` — רק כשהם ידועים.
 - **אנדרואיד (Java)** — אפליקציית companion שמציגה מידע build ציבורי, משתפת דוח JSON ופותחת/מעתיקה קישור ל-Finder. כוללת סקלט Gradle מינימלי. רשימת מחיצות אינה זמינה לאפליקציה רגילה, ולכן נשארת בדסקטופ.
 - **בטיחות** — קריאה בלבד: אין root, אין כתיבה למחיצות, אין `flash`/`dd`, ואין ניחוש של ערכים חסרים. פירוט, סכמת הדוח והרצה: [app/README.md](app/README.md).
 
@@ -103,7 +103,7 @@
 │   ├── desktop/                       ← בדיקת ADB לקריאה בלבד + מחיצות + דוח JSON + Finder
 │   │   ├── main.py
 │   │   ├── requirements.txt
-│   │   └── tests/                     ← 30 בדיקות יחידה ללא ADB
+│   │   └── tests/                     ← 34 בדיקות יחידה ללא ADB
 │   └── android/                       ← companion ב-Java + סקלט Gradle
 └── docs/
     ├── index.html                     ← אתר GitHub Pages

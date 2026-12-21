@@ -50,11 +50,13 @@ The only extra commands are:
 | Command | Purpose |
 |---|---|
 | `adb shell ls -l /dev/block/by-name/` | partition names + symlink targets |
+| `adb shell cat /proc/partitions` | partition sizes in 1024-byte blocks |
 | `adb shell getenforce` | current SELinux mode |
 
 Nothing is opened, `dd`'ed, pulled, or written. If `/dev/block/by-name` is
 hidden by the vendor or the shell lacks permission, the partition section stays
-empty instead of failing the report.
+empty instead of failing the report. When sizes are available they are attached
+per partition and summed for the boot-related set (`boot_related_bytes`).
 
 Partition classification:
 
@@ -73,11 +75,11 @@ rootable, and the app never suggests or runs an exploit.
 python -m unittest discover -s app/desktop/tests -v
 ```
 
-The 30 tests cover property parsing, kernel parsing, manufacturer/chipset
+The 34 tests cover property parsing, kernel parsing, manufacturer/chipset
 normalization, report construction, Finder URLs, file export, partition listing
-parsing/classification (A/B and A-only), intelligence mapping, security
-posture, human summary, and deep collection. They never call ADB and never need
-a device.
+parsing/classification (A/B and A-only), size parsing from `/proc/partitions`,
+intelligence mapping, security posture, human summary, and deep collection.
+They never call ADB and never need a device.
 
 ## Safety
 

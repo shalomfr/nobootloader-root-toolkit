@@ -195,6 +195,8 @@ class CollectReportTests(unittest.TestCase):
                 return SAMPLE_BY_NAME_LISTING
             if args == ("-s", "ABC123", "shell", "getenforce"):
                 return "Enforcing\n"
+            if args == ("-s", "ABC123", "shell", "cat", "/proc/partitions"):
+                return SAMPLE_PROC_PARTITIONS
             raise AssertionError(f"unexpected adb call: {args}")
 
         props = main.parse_getprop(
@@ -218,8 +220,10 @@ class CollectReportTests(unittest.TestCase):
             ("-s", "ABC123", "shell", "uname", "-r"),
             ("-s", "ABC123", "shell", "ls", "-l", "/dev/block/by-name/"),
             ("-s", "ABC123", "shell", "getenforce"),
+            ("-s", "ABC123", "shell", "cat", "/proc/partitions"),
         }
         self.assertTrue(set(calls) <= allowed, calls)
+        self.assertEqual(report["partitions"]["sizes"]["boot_a"], 98304 * 1024)
 
 
 SAMPLE_BY_NAME_LISTING = """total 0
@@ -234,12 +238,55 @@ lrwxrwxrwx 1 root root 21 2026-01-01 00:00 userdata -> /dev/block/sda19
 """
 
 
+SAMPLE_PROC_PARTITIONS = """major minor  #blocks  name
+
+   8        0  117220824 sda
+   8        1       8192 sda1
+   8       12      98304 sda12
+   8       13      98304 sda13
+   8       14      65536 sda14
+   8       15      65536 sda15
+   8       16       8192 sda16
+   8       17       8192 sda17
+   8       18    4194304 sda18
+   8       19  104857600 sda19
+"""
+
+
 class PartitionDiscoveryTests(unittest.TestCase):
     def test_parses_ls_listing(self) -> None:
         links = main.parse_by_name_listing(SAMPLE_BY_NAME_LISTING)
         self.assertEqual(links["boot_a"], "/dev/block/sda12")
         self.assertEqual(links["super"], "/dev/block/sda18")
         self.assertEqual(len(links), 8)
+
+    def test_parses_proc_partitions_sizes(self) -> None:
+        table = main.parse_proc_partitions(SAMPLE_PROC_PARTITIONS)
+        self.assertEqual(table["sda12"]["blocks"], 98304)
+        self.assertEqual(table["sda12"]["bytes"], 98304 * 1024)
+        self.assertEqual(table["sda18"]["major"], 8)
+        self.assertNotIn("#blocks", table)
+
+    def test_sizes_attach_to_partition_entries(self) -> None:
+        links = main.parse_by_name_listing(SAMPLE_BY_NAME_LISTING)
+        table = main.parse_proc_partitions(SAMPLE_PROC_PARTITIONS)
+        result = main.classify_partitions(links, table)
+        self.assertEqual(result["sizes"]["boot_a"], 98304 * 1024)
+        self.assertEqual(result["sizes"]["boot_b"], 98304 * 1024)
+        # boot_a + boot_b + init_boot_a + init_boot_b + vbmeta_a + vbmeta_b + super
+        expected = (98304 * 2 + 65536 * 2 + 8192 * 2 + 4194304) * 1024
+        self.assertEqual(result["boot_related_bytes"], expected)
+
+    def test_missing_size_info_is_simply_absent(self) -> None:
+        result = main.classify_partitions({"boot": "/dev/block/sda99"})
+        self.assertEqual(result["sizes"], {})
+        self.assertEqual(result["boot_related_bytes"], 0)
+
+    def test_human_bytes(self) -> None:
+        self.assertEqual(main.human_bytes(512), "512 B")
+        self.assertEqual(main.human_bytes(1024), "1.0 KiB")
+        self.assertEqual(main.human_bytes(96 * 1024 * 1024), "96.0 MiB")
+        self.assertEqual(main.human_bytes(0), "0 B")
 
     def test_ignores_non_symlink_noise(self) -> None:
         output = "total 0\nnot a link\nlrwxrwxrwx 1 root root 1 x boot_a -> /dev/block/sda1\n"

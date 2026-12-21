@@ -50,7 +50,7 @@ app/
   desktop/                 # Python 3.11+ / PySide6 control center
     main.py                # ADB inspection, partitions, security, JSON report, Finder, CLI
     requirements.txt
-    tests/                 # 30 pure unit tests (no ADB, no PySide6)
+    tests/                 # 34 pure unit tests (no ADB, no PySide6)
   android/                 # Java companion for on-device public build info
     settings.gradle.kts
     build.gradle.kts
@@ -80,8 +80,9 @@ python main.py --cli --deep --export report.json --finder
 python main.py --cli --open-finder --serial <adb-serial>
 ```
 
-`--deep` adds partition discovery and security posture. It still issues only
-read-only commands: `ls -l /dev/block/by-name/` and `getenforce`.
+`--deep` adds partition discovery, sizes and security posture. It still issues
+only read-only commands: `ls -l /dev/block/by-name/`, `cat /proc/partitions` and
+`getenforce`.
 
 Tests:
 
@@ -105,7 +106,7 @@ The JSON report is intentionally explicit about provenance and unknowns:
   "android": { "release", "major", "sdk", "security_patch", "build_id", "fingerprint", … },
   "kernel": { "raw", "version", "branch", "rc", "kmi" },
   "intelligence": { "device_class", "treble", "dynamic_partitions", "virtual_ab", "current_slot", … },
-  "partitions": { "count", "ab_slots", "boot_related", "other", "entries" },
+  "partitions": { "count", "ab_slots", "boot_related", "other", "entries", "sizes", "boot_related_bytes" },
   "security": { "selinux", "verified_boot_state", "bootloader_locked", "avb_version", … }
 }
 ```
@@ -116,7 +117,9 @@ are populated by `--deep` (or the GUI checkbox) and stay `{}` otherwise.
 Partition discovery lists `/dev/block/by-name` symlinks and classifies them:
 A/B slots are detected from `_a`/`_b` suffixes, and documented boot-related
 names (`boot`, `init_boot`, `vendor_boot`, `dtbo`, `vbmeta`, `super`, …) are
-flagged. Unknown names are shown, never dropped or mapped to a guess.
+flagged. Sizes come from `/proc/partitions` and are attached per partition,
+plus a `boot_related_bytes` total. Unknown names are shown, never dropped or
+mapped to a guess.
 
 The Finder link uses `mfr`, `model`, `android`, `kernel`, `chipset` and `spl`
 only when the values are known, so the Finder can answer "unknown" honestly

@@ -179,6 +179,15 @@ def list_block_devices_by_name(serial: str) -> dict[str, str]:
     return parse_by_name_listing(output)
 
 
+def get_proc_partitions(serial: str) -> dict[str, dict[str, int]]:
+    """Read `/proc/partitions` (read-only) and parse partition sizes."""
+    try:
+        output = run_adb("-s", serial, "shell", "cat", "/proc/partitions")
+    except RuntimeError:
+        return {}
+    return parse_proc_partitions(output)
+
+
 def get_selinux_state(serial: str) -> str:
     """Read the current SELinux enforcement mode (`getenforce`), read-only."""
     try:
@@ -268,12 +277,38 @@ def parse_by_name_listing(output: str) -> dict[str, str]:
     return links
 
 
-def classify_partitions(links: dict[str, str]) -> dict[str, object]:
+def parse_proc_partitions(text: str) -> dict[str, dict[str, int]]:
+    """Parse `/proc/partitions` into {name: {major, minor, blocks, bytes}}.
+
+    Sizes are reported by the kernel in 1024-byte blocks; `bytes` is derived
+    (blocks * 1024). Entries are read-only metadata, no partition is opened.
+    """
+    result: dict[str, dict[str, int]] = {}
+    for line in text.splitlines():
+        parts = line.split()
+        if len(parts) != 4:
+            continue
+        major, minor, blocks, name = parts
+        if not (major.isdigit() and minor.isdigit() and blocks.isdigit()):
+            continue
+        result[name] = {
+            "major": int(major),
+            "minor": int(minor),
+            "blocks": int(blocks),
+            "bytes": int(blocks) * 1024,
+        }
+    return result
+
+
+def classify_partitions(
+    links: dict[str, str], sizes: dict[str, dict[str, int]] | None = None
+) -> dict[str, object]:
     """Classify a /dev/block/by-name listing without reading any content.
 
     Recognizes the A/B slot suffix (`_a`/`_b`) and flags names that match
     documented boot-related partitions (see BOOT_RELATED_PARTITIONS). Unknown
-    names are kept as-is and never dropped.
+    names are kept as-is and never dropped. When `sizes` (from
+    `/proc/partitions`) is given, per-partition byte sizes are attached.
     """
     slots: set[str] = set()
     base_names: dict[str, list[str]] = {}
@@ -291,13 +326,30 @@ def classify_partitions(links: dict[str, str]) -> dict[str, object]:
     )
     other = sorted(base for base in base_names if base not in BOOT_RELATED_PARTITIONS)
 
+    sizes = sizes or {}
+    resolved: dict[str, int] = {}
+    for name, target in links.items():
+        info = sizes.get(target.rsplit("/", 1)[-1])
+        if info:
+            resolved[name] = info["bytes"]
+    boot_bytes = sum(
+        size for name, size in resolved.items() if _base_partition(name) in BOOT_RELATED_PARTITIONS
+    )
+
     return {
         "ab_slots": ab_slots,
         "count": len(links),
         "boot_related": boot_related,
         "other": other,
         "entries": dict(sorted(links.items())),
+        "sizes": dict(sorted(resolved.items())),
+        "boot_related_bytes": boot_bytes,
     }
+
+
+def _base_partition(name: str) -> str:
+    match = re.match(r"^(?P<base>.+)_(?P<slot>[ab])$", name)
+    return match.group("base") if match else name
 
 
 def build_intelligence(props: dict[str, str]) -> dict[str, object]:
@@ -475,6 +527,16 @@ def human_kernel(report: dict[str, object]) -> str:
     return " — ".join(parts)
 
 
+def human_bytes(value: int) -> str:
+    """Format a byte count for humans (binary units, one decimal)."""
+    size = float(max(value, 0))
+    for unit in ("B", "KiB", "MiB", "GiB", "TiB"):
+        if size < 1024 or unit == "TiB":
+            return f"{size:.0f} {unit}" if unit == "B" else f"{size:.1f} {unit}"
+        size /= 1024
+    return f"{size:.1f} TiB"
+
+
 def human_summary(report: dict[str, object]) -> str:
     """Plain-text summary for the CLI and support reports."""
     device = report.get("device", {})
@@ -519,6 +581,9 @@ def human_summary(report: dict[str, object]) -> str:
         lines.append(f"Partitions:   {show(partitions.get('count'))} entries, slots {scheme}")
         boot = partitions.get("boot_related") or []
         lines.append(f"Boot-related: {', '.join(map(str, boot)) if boot else 'none recognized'}")
+        boot_bytes = partitions.get("boot_related_bytes") or 0
+        if boot_bytes:
+            lines.append(f"Boot size:    {human_bytes(int(boot_bytes))} (boot-related partitions)")
     if security:
         lines.extend(
             [
@@ -544,7 +609,8 @@ def collect_report(serial: str, deep: bool = False) -> dict[str, object]:
     partitions: dict[str, object] | None = None
     security: dict[str, object] | None = None
     if deep:
-        partitions = classify_partitions(list_block_devices_by_name(serial))
+        links = list_block_devices_by_name(serial)
+        partitions = classify_partitions(links, get_proc_partitions(serial))
         security = build_security_posture(props, get_selinux_state(serial))
     report = build_report(
         serial,
