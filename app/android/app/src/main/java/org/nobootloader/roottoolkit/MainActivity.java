@@ -93,7 +93,6 @@ public final class MainActivity extends Activity {
     private Button ghostLockKernelSuInstallButton;
     private Button ghostLockKernelSuOpenButton;
     private Button ghostLockExternalModuleButton;
-    private Button ghostLockStaticSuButton;
     private boolean ghostLockBusy;
     private int ghostLockRetryInstall = RETRY_NONE;
 
@@ -879,15 +878,13 @@ public final class MainActivity extends Activity {
         row2c.setOrientation(LinearLayout.HORIZONTAL);
         ghostLockExternalModuleButton = addDialogButton(row2c, "בחירת מודול kernelsu.ko חיצוני",
                 v -> chooseExternalModule());
-        ghostLockStaticSuButton = addDialogButton(row2c, "הכנת su סטטי",
-                v -> stageStaticSu());
         layout.addView(row2c);
 
         LinearLayout row3 = new LinearLayout(this);
         row3.setOrientation(LinearLayout.HORIZONTAL);
         addDialogButton(row3, "מדריך הרצה", v -> showGhostLockGuide());
         addDialogButton(row3, "העתקת פקודות ADB",
-                v -> copyText("פקודות אבחון GhostLock ל-ADB", GhostLock.adbCommands()));
+                v -> copyText("פקודות אבחון GhostLock ל-ADB", GhostLock.DIAGNOSTIC_COMMANDS()));
         layout.addView(row3);
 
         LinearLayout row4 = new LinearLayout(this);
@@ -930,9 +927,6 @@ public final class MainActivity extends Activity {
         if (GhostLock.isExternalModuleStaged()) {
             text.append(" · מודול kernelsu.ko חיצוני מוכן ב-storage");
         }
-        if (StaticSu.isStaged()) {
-            text.append(" · su סטטי מוכן ב-").append(StaticSu.TARGET_PATH);
-        }
         ghostLockSource.setText(text.toString());
     }
 
@@ -958,9 +952,6 @@ public final class MainActivity extends Activity {
         }
         if (ghostLockExternalModuleButton != null) {
             ghostLockExternalModuleButton.setEnabled(!busy);
-        }
-        if (ghostLockStaticSuButton != null) {
-            ghostLockStaticSuButton.setEnabled(!busy);
         }
     }
 
@@ -1236,45 +1227,6 @@ public final class MainActivity extends Activity {
         }
     }
 
-    private void stageStaticSu() {
-        if (ghostLockBusy) return;
-        if (!ApkInstaller.isBundled(this, StaticSu.ASSET_NAME)) {
-            Toast.makeText(this, "הבינארי su-static אינו מצורף ל-build הזה", Toast.LENGTH_LONG).show();
-            return;
-        }
-        new AlertDialog.Builder(this)
-                .setTitle("הכנת su סטטי")
-                .setMessage(StaticSu.warning())
-                .setPositiveButton("העתקה ל-storage", (dialog, which) -> {
-                    setGhostLockBusy(true);
-                    ghostLockStatus.setText("מעתיק su סטטי...");
-                    new Thread(() -> {
-                        String error = null;
-                        java.io.File target = new java.io.File(StaticSu.TARGET_PATH);
-                        try (InputStream in = getAssets().open(StaticSu.ASSET_NAME);
-                             java.io.FileOutputStream out = new java.io.FileOutputStream(target)) {
-                            byte[] buffer = new byte[8192];
-                            int read;
-                            while ((read = in.read(buffer)) != -1) {
-                                out.write(buffer, 0, read);
-                            }
-                            target.setExecutable(true);
-                        } catch (Exception exc) {
-                            error = "כשל בהעתקה: " + exc.getMessage();
-                        }
-                        final String finalError = error;
-                        runOnUiThread(() -> {
-                            setGhostLockBusy(false);
-                            if (finalError != null) ghostLockStatus.setText(finalError);
-                            else ghostLockStatus.setText("su הועתק ל-" + StaticSu.TARGET_PATH);
-                            refreshGhostLockSource();
-                        });
-                    }).start();
-                })
-                .setNegativeButton("ביטול", null)
-                .show();
-    }
-
     private void chooseExternalModule() {
         if (ghostLockBusy) {
             return;
@@ -1396,7 +1348,7 @@ public final class MainActivity extends Activity {
         row1.setPadding(0, pad / 2, 0, 0);
         addDialogButton(row1, "תיעוד GhostLock", v -> openUrl(GhostLock.DOC_URL));
         addDialogButton(row1, "העתקת פקודות ADB",
-                v -> copyText("פקודות אבחון GhostLock ל-ADB", GhostLock.adbCommands()));
+                v -> copyText("פקודות אבחון GhostLock ל-ADB", GhostLock.DIAGNOSTIC_COMMANDS()));
         content.addView(row1);
 
         LinearLayout row2 = new LinearLayout(this);

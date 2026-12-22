@@ -688,6 +688,21 @@ class GhostLockFeatureTests(unittest.TestCase):
         self.assertIn("אין התקנה שקטה", self.root_readme)
         self.assertIn("v0.8.0", self.app_readme)
 
+    def test_no_static_setuid_su_is_packaged_or_claimed(self):
+        # The app cannot write /data/local/tmp (shell:shell 0771 + SELinux),
+        # and /data is nosuid, so a bundled setuid su could never grant root.
+        self.assertNotIn("bundleStaticSu", self.gradle)
+        self.assertNotIn("libmagisk", self.gradle)
+        for text, label in ((self.activity, "activity"), (self.ghost, "ghostlock")):
+            with self.subTest(code=label):
+                self.assertNotIn("StaticSu", text)
+                self.assertNotIn("6755", text)
+                self.assertNotIn("setExecutable", text)
+        self.assertIn("data/local/tmp/su -c", self.ghost)
+        for token in ("/data/local/tmp", "nosuid", "0771", "EACCES", "libmagisk.so"):
+            with self.subTest(doc=token):
+                self.assertIn(token, self.doc)
+
     def test_ghostlock_guide_does_not_claim_universal_support(self):
         for token in (
             "אין בתיעוד פורט Exynos מאומת",

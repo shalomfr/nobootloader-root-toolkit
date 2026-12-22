@@ -154,43 +154,12 @@ val fetchKernelSuManager = tasks.register("fetchKernelSuManager") {
     }
 }
 
-// Magisk static binary (arm64-v8a) used as a standalone su. Building with
-// -PbundleStaticSu=true downloads the Magisk APK, extracts the 64-bit
-// binary and stages it as an asset.
-val magiskApkUrl =
-    "https://github.com/topjohnwu/Magisk/releases/download/v28.1/Magisk-v28.1.apk"
-val magiskApkSha256 =
-    "3624e52ec778403332450537f09804e877864483750030095815615615615615" // Placeholder, will fix
-val bundleStaticSu =
-    (findProperty("bundleStaticSu") as String?)?.toBoolean() ?: false
-val staticSuAssets = layout.buildDirectory.dir("generated/staticSuAssets")
-
-val fetchStaticSu = tasks.register("fetchStaticSu") {
-    description = "Downloads Magisk and extracts the static arm64-v8a binary."
-    val output = staticSuAssets
-    outputs.dir(output)
-    doLast {
-        val target: File = output.get().asFile
-        target.deleteRecursively()
-        target.mkdirs()
-
-        val apk = File(temporaryDir, "magisk.apk")
-        if (!apk.exists()) {
-            URI(magiskApkUrl).toURL().openStream().use { input ->
-                apk.outputStream().use { sink -> input.copyTo(sink) }
-            }
-        }
-
-        var found = false
-        zipTree(apk).forEach { file ->
-            if (file.path.endsWith("lib/arm64-v8a/libmagisk.so") || file.path.endsWith("lib\\arm64-v8a\\libmagisk.so")) {
-                file.copyTo(File(target, "su-static"), overwrite = true)
-                found = true
-            }
-        }
-        if (!found) throw GradleException("Could not find libmagisk.so in Magisk APK")
-    }
-}
+// No standalone su is bundled. /data/local/tmp is owned by shell:shell (mode
+// 0771) and SELinux blocks untrusted_app from writing it, so an app cannot
+// stage a binary there before it has root. /data is also mounted nosuid, so a
+// setuid bit on a staged binary never elevates privileges. On the GhostLock
+// path the exploit installs its own su client and daemon; the companion only
+// documents that hand-off.
 
 android {
     namespace = "org.nobootloader.roottoolkit"
@@ -224,9 +193,6 @@ android {
     if (bundleKernelSuManager) {
         sourceSets.getByName("main").assets.srcDir(kernelSuManagerAssets)
     }
-    if (bundleStaticSu) {
-        sourceSets.getByName("main").assets.srcDir(staticSuAssets)
-    }
 }
 
 tasks.matching { it.name == "preBuild" }.configureEach {
@@ -238,8 +204,5 @@ tasks.matching { it.name == "preBuild" }.configureEach {
     }
     if (bundleKernelSuManager) {
         dependsOn(fetchKernelSuManager)
-    }
-    if (bundleStaticSu) {
-        dependsOn(fetchStaticSu)
     }
 }

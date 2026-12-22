@@ -58,7 +58,18 @@ final class GhostLock {
     static final String DOC_URL =
             "https://github.com/unisocsu/nobootloader-root-toolkit/blob/main/docs/cve-2026-43499-ghostlock.md";
 
-    static String adbCommands() {
+    /**
+     * Read-only diagnostics plus the documented follow-up commands.
+     *
+     * The app never copies a su binary into /data/local/tmp: that directory is
+     * owned by shell:shell (mode 0771) and SELinux blocks untrusted_app from
+     * writing shell_data_file. /data is also mounted nosuid, so a setuid bit
+     * on a file there would not elevate privileges. The only working su on the
+     * temporary-root path is the client that the exploit itself installs
+     * (NebuSec's preload writes it to this exact path together with a daemon
+     * socket), so the commands below only document its use.
+     */
+    static String DIAGNOSTIC_COMMANDS() {
         StringBuilder sb = new StringBuilder();
         sb.append("adb shell uname -r\n");
         sb.append("adb shell getprop ro.build.version.security_patch\n");
@@ -72,12 +83,9 @@ final class GhostLock {
             sb.append("adb shell cp /sdcard/kernelsu.ko /data/local/tmp/kernelsu.ko\n");
             sb.append("adb shell insmod /data/local/tmp/kernelsu.ko");
         }
-        if (StaticSu.isStaged()) {
-            sb.append("\n\n# הגדרת su סטטי (אחרי השגת root זמני):\n");
-            sb.append("adb shell chmod 6755 ").append(StaticSu.TARGET_PATH).append("\n");
-            sb.append("adb shell export PATH=$PATH:").append(new java.io.File(StaticSu.TARGET_PATH).getParent()).append("\n");
-            sb.append("adb shell su");
-        }
+        sb.append("\n\n# אחרי שה-exploit מדווח ROOTED — קליינט ה-su שהוא עצמו התקין:\n");
+        sb.append("adb shell /data/local/tmp/su -c \"id\"\n");
+        sb.append("adb shell /data/local/tmp/su");
         return sb.toString();
     }
 
