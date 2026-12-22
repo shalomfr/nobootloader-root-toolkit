@@ -128,6 +128,8 @@
     ├── shark-en.md                    ← Shark-en (99491 + 98260)
     ├── oplus-multi-root.md            ← Oplus Multi Root (99491 + 98260)
     ├── mitv4-utgard-lpe.md
+    ├── no-adb-paths.md                ← ערוצי root: אפליקציה / ADB-שיזוקו / bootloader
+    ├── kernel-build-samsung.md        ← מקור GPL של Samsung, config, vermagic, MODVERSIONS
     └── research-and-limited.md        ← Bad Epoll, Adreno, TLPE, Zygote, Magica ועוד
 ```
 

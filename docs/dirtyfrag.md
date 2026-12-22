@@ -120,3 +120,5 @@ IV = AES_ECB_DEC(key, current_content) XOR desired_content
 - https://github.com/combeng6th/DirtyInit
 - https://github.com/LSPosed/LSPromise
 - https://github.com/DONGDERS/DirtyFalg-vr
+- [`kernel-build-samsung.md`](kernel-build-samsung.md) — מקור GPL של Samsung, config, vermagic ו-MODVERSIONS.
+- [`no-adb-paths.md`](no-adb-paths.md) — מה אפשר בלי ADB, ומה הפער ל-4.14/5.4.
