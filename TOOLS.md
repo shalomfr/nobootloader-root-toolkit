@@ -405,7 +405,7 @@
 | **KingoRoot / KingRoot / iRoot** | כלים סגורים חד-פעמיים | אנדרואיד ישן | היסטורי; לא מומלץ (קוד סגור, פרטיות) |
 | **Dirty COW** (CVE-2016-5195) | אקספלויט COW | קרנל 2.6.22–4.8 (כולל אנדרואיד) | מתוקן |
 | **CVE-2019-2215** | binder UAF | קרנל 4.4–4.14 (למשל Pixel 2) | מתוקן |
-| **CVE-2022-0847 "Dirty Pipe"** | pipe-buffer overflow | קרנל 5.8+ (אנדרואיד 12+) | מתוקן |
+| **CVE-2022-0847 "Dirty Pipe"** | pipe-buffer overflow | קרנל 5.8+ (אנדרואיד 12+) | מתוקן · [תיעוד](docs/dirty-pipe.md) · בינארים שתארנו: [`selfbuilt/dirty-pipe`](selfbuilt/dirty-pipe/) |
 | **CVE-2023-0386** | overlayfs escalation | קרנל 5.11+; דורש unprivileged userns (לרוב כבוי באנדרואיד) | מתוקן |
 
 ---
