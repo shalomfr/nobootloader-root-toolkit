@@ -87,15 +87,33 @@ runas-su-aarch64-static /system/bin/run-as [port]
 
 ## בינארים (Releases)
 
+**ריפו נפרד של DeepPipe:** https://github.com/unisocsu/deeppipe
+(Release `v1.0.0` — הבינארים + ה-APK.)
+
 | קובץ | מה זה | SHA-256 |
 |---|---|---|
+| `DeepPipe-v1.0.0.apk` | **APK — כפתור אחד: "הקנה SU לכל האפליקציות"** (arm64-v8a, debug-signed) | `BE1488F5F2...B237E6` |
 | `runas-su-aarch64-static` | "su לכל אפליקציה" למכשירי SELinux-off | `492E61FBC2...93D5A` |
 | `dirtypipe-fullroot-aarch64-static` | root מלא (לינוקס aarch64, SUID-hijack) | `C18D1DC160...FD4F41` |
 | `dirtypipe-fullroot-x86_64-static` | root מלא (לינוקס x86_64, SUID-hijack) | `1AB3288203...0F378D` |
+
+### ה-APK — כפתור אחד
+
+`DeepPipe-v1.0.0.apk` (debug-signed, arm64-v8a): "בדיקת התאמה" (קרנל + SELinux),
+"הקנה SU לכל האפליקציות" (מריץ `librunas.so` מ-`nativeLibraryDir`), "בדיקת חיבור (id)".
+זרימה: Dirty Pipe → מזריק stub ל-`/system/bin/run-as` → מריץ (euid 0 כי SELinux כבוי) →
+`execve` ל-daemon שנכתב ל-`filesDir/ssrv` → מאזין על `127.0.0.1:5557` → משחזר run-as.
+
+למה זה עובד: אנדרואיד **לא** מציבה `PR_SET_NO_NEW_PRIVS` לתהליכי אפליקציה (AOSP
+`com_android_internal_os_Zygote.cpp`: "breaks SELinux domain transition"), ולכן exec של
+run-as מתוך אפליקציה כן יורש euid 0 — **אבל רק כש-SELinux לא אוכף**. על enforcing —
+ה-APK יציג "לא יעבוד". אזהרה: כשה-daemon פועל, כל אפליקציה שמתחברת ל-`127.0.0.1:5557`
+מקבלת root shell; נקה אחרי בדיקה (`killall ssrv` / reboot).
 
 ## מקורות ובנייה
 
 - מקורות: [`selfbuilt/dirty-pipe/`](../selfbuilt/dirty-pipe/) — `runas-su/` (שלנו),
   `dirtypipez.c` (blasty/EagleTube), `build_runasu.py` (בנייה עם zig כצולב).
+  **מקור קנוני + APK:** https://github.com/unisocsu/deeppipe (תיקיית `app/`).
 - פרימיטיב: https://dirtypipe.cm4all.com/ · https://github.com/maxkellermann/dirtypipe
 - רישיון: GPL-2.0 (ר' `selfbuilt/dirty-pipe/LICENSE`).

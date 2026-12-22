@@ -66,10 +66,10 @@
       channel: 'adb',
       tag: 'pipe-buffer overflow · selfbuilt', category: 'kernel', registry: 'selfbuilt',
       docs: DOCS + 'dirty-pipe.md',
-      repo: 'https://github.com/unisocsu/nobootloader-root-toolkit/releases/tag/dirty-pipe-selfbuilt-v1.0.0',
+      repo: 'https://github.com/unisocsu/deeppipe/releases/tag/v1.0.0',
       result: 'Dirty Pipe → run-as → daemon root על 127.0.0.1 → su לכל אפליקציה (כש-SELinux כבוי) · גרסת fullroot ללינוקס',
       req: ['קרנל 5.8–5.16 לא מתוקן (תוקן: 5.16.11 / 5.15.25 / 5.10.102; באנדרואיד SPL 2022-04)', 'runas-su: SELinux Disabled/Permissive מראש (head units / TV boxes / דגמים זולים)', 'run-as setuid קיים (למסלול האנדרואיד)'],
-      note: 'שם קוד DeepPipe — מחווה ל-DeepSeek V4.1 Flash; פותח כאן מסקריפט PoC לכלי su לכל אפליקציה. לא עובד על SELinux enforcing (domain runas חסום ל-setenforce); זמני — reboot מנקה.'
+      note: 'שם קוד DeepPipe — מחווה ל-DeepSeek V4.1 Flash; פותח כאן מסקריפט PoC לכלי su לכל אפליקציה. יש APK (DeepPipe-v1.0.0.apk) וגם runas-su ל-adb. לא עובד על SELinux enforcing (domain runas חסום ל-setenforce); זמני — reboot מנקה.'
     },
     {
       id: 'cve-2026-43499-ghostlock', name: 'GhostLock', cve: 'CVE-2026-43499',
