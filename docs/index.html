@@ -17,6 +17,7 @@
       <a class="nav-sec" href="#approach">גישות</a>
       <a class="finder-nav" href="finder.html">מנוע התאמה</a>
       <a href="#tools">כלים</a>
+      <a href="#selfbuilt">שלנו</a>
       <a href="#check">פגיעוּת</a>
       <a class="nav-sec" href="#research">מחקרים</a>
       <a class="nav-sec" href="#legacy">היסטוריה</a>
@@ -617,6 +618,82 @@ adb shell getprop ro.product.device</div>
     </div>
   </section>
 
+  <!-- ================= SELFBUILT ================= -->
+  <section id="selfbuilt">
+    <div class="wrap">
+      <div class="section-head">
+        <div class="eyebrow">בנינו בעצמנו</div>
+        <h2>בינארים Selfbuilt — CVE-2022-0847 (Dirty Pipe)</h2>
+        <p>ניצולים שהפרויקט הרכיב/בנה בעצמו. מקור ב-<code>selfbuilt/</code> ב-git בלבד (ללא בינארים בקומיטים);
+          הבינארים עולים ל-<a href="https://github.com/unisocsu/nobootloader-root-toolkit/releases" target="_blank" rel="noopener">Releases</a> בלבד.
+          פרימיטיב Dirty Pipe — PoC של Kellermann (GPL-2.0); ה-stub, ה-daemon והשרשרת — שלנו.</p>
+      </div>
+
+      <div class="note">
+        <span class="ico">⚠️</span>
+        <div>
+          <strong>מתוקן מאז 2022 — עובד רק על קרנל 5.8–5.16 לא מתוקן.</strong>
+          <code>runas-su</code> דורש בנוסף מכשיר עם SELinux Disabled/Permissive מראש (מכשירים סיניים תקציביים,
+          head units, TV boxes). שימוש במכשירים בבעלותך בלבד; אינו נוגע ב-FRP/נעילות חשבון;
+          root זמני — נעלם ב-reboot.
+        </div>
+      </div>
+
+      <div class="subhead">
+        <h3>runas-su — "su לכל אפליקציה" (SELinux-off)</h3>
+        <span>Dirty Pipe → run-as → daemon root על 127.0.0.1</span>
+      </div>
+
+      <div class="tool-grid">
+
+        <article class="tool compact">
+          <div class="tool-head">
+            <h3>runas-su-aarch64-static</h3>
+            <div class="chips">
+              <span class="chip info">Dirty Pipe</span>
+              <span class="chip warn">SELinux-off בלבד</span>
+              <span class="chip bad">מתוקן 2022</span>
+            </div>
+          </div>
+          <p class="sub">קרנל 5.8–5.16 · <code>run-as</code> setuid · SELinux כבוי/permissive</p>
+          <p class="desc">
+            מזריק stub (<code>&lt;4KB</code>) ל-<code>/system/bin/run-as</code> ומריץ אותו כ-euid 0;
+            ה-stub מקפיץ daemon root שמאזין על 127.0.0.1:5557, ואז משחזר את run-as.
+            כל אפליקציה מתחברת ל-socket → root shell.
+          </p>
+          <div class="kv">
+            <div><b>אין</b><span>על enforcing — domain <code>runas</code> לא יכול לכבות SELinux</span></div>
+            <div><b>SHA-256</b><span>492E61FBC2…93D5A</span></div>
+          </div>
+          <div class="code-block">adb shell /data/local/tmp/runas-su-aarch64-static /system/bin/run-as 5557
+adb shell /data/local/tmp/runas-su-aarch64-static --client 5557</div>
+          <a class="more" href="https://github.com/unisocsu/nobootloader-root-toolkit/releases/tag/dirty-pipe-selfbuilt-v1.0.0" target="_blank" rel="noopener">בינארים ב-Releases ←</a>
+        </article>
+
+        <article class="tool compact">
+          <div class="tool-head">
+            <h3>dirtypipe-fullroot</h3>
+            <div class="chips">
+              <span class="chip info">SUID-hijack</span>
+              <span class="chip warn">לינוקס בלבד</span>
+              <span class="chip bad">מתוקן 2022</span>
+            </div>
+          </div>
+          <p class="sub">x86_64 + aarch64 · לינוקס 5.8–5.16 לא מתוקן</p>
+          <p class="desc">
+            חוטף בינאירי setuid ומריץ root shell מלא (dirtypipez של blasty; גרסת arm64 עם payload שנבנה כאן).
+          </p>
+          <div class="kv">
+            <div><b>שימוש</b><span><code>./dirtypipe-fullroot-aarch64-static /usr/bin/mount</code></span></div>
+            <div><b>SHA-256</b><span>C18D1DC160…FD4F41 / 1AB3288203…0F378D</span></div>
+          </div>
+          <a class="more" href="https://github.com/unisocsu/nobootloader-root-toolkit/blob/main/docs/dirty-pipe.md" target="_blank" rel="noopener">תיעוד מלא + מגבלות ←</a>
+        </article>
+
+      </div>
+    </div>
+  </section>
+
   <!-- ================= LEGACY ================= -->
   <section id="legacy">
     <div class="wrap">
@@ -636,7 +713,7 @@ adb shell getprop ro.product.device</div>
             <tr><td><b>KingoRoot / KingRoot / iRoot</b></td><td>כלים סגורים</td><td>אנדרואיד ישן</td><td><span class="chip warn">לא מומלץ</span></td></tr>
             <tr><td><b>Dirty COW</b> (CVE-2016-5195)</td><td>אקספלויט COW</td><td>קרנל 2.6.22–4.8</td><td><span class="chip bad">מתוקן</span></td></tr>
             <tr><td><b>CVE-2019-2215</b></td><td>binder UAF</td><td>קרנל 4.4–4.14</td><td><span class="chip bad">מתוקן</span></td></tr>
-            <tr><td><b>Dirty Pipe</b> (CVE-2022-0847)</td><td>pipe-buffer overflow</td><td>קרנל 5.8+ (אנדרואיד 12+)</td><td><span class="chip bad">מתוקן</span></td></tr>
+            <tr><td><b>Dirty Pipe</b> (CVE-2022-0847) · <a href="https://github.com/unisocsu/nobootloader-root-toolkit/blob/main/docs/dirty-pipe.md" target="_blank" rel="noopener">תיעוד + בינארים selfbuilt ←</a></td><td>pipe-buffer overflow</td><td>קרנל 5.8+ (אנדרואיד 12+)</td><td><span class="chip bad">מתוקן</span></td></tr>
             <tr><td><b>CVE-2023-0386</b></td><td>overlayfs</td><td>קרנל 5.11+ (דורש userns)</td><td><span class="chip bad">מתוקן</span></td></tr>
           </tbody>
         </table>
