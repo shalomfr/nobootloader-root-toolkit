@@ -17,4 +17,4 @@
 
 | כלי | מה הוא עושה | רישיון |
 |---|---|---|
-| [dirty-pipe/](dirty-pipe/) | שרשרת Dirty Pipe: root מלא על לינוקס (SUID-hijack), ו-"su לכל אפליקציה" על מכשירים עם SELinux כבוי (דרך run-as) | GPL-2.0 |
+| [dirty-pipe/](dirty-pipe/) — **DeepPipe** | שרשרת Dirty Pipe: root מלא על לינוקס (SUID-hijack), ו-"su לכל אפליקציה" על מכשירים עם SELinux כבוי (דרך run-as) · שם-קוד כמחווה ל-DeepSeek V4.1 Flash | GPL-2.0 |
