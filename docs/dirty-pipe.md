@@ -88,18 +88,27 @@ runas-su-aarch64-static /system/bin/run-as [port]
 ## בינארים (Releases)
 
 **ריפו נפרד של DeepPipe:** https://github.com/unisocsu/deeppipe
-(Release `v1.0.0` — הבינארים + ה-APK.)
+(Release `v1.0.1` — הבינארים + ה-APK.)
 
 | קובץ | מה זה | SHA-256 |
 |---|---|---|
-| `DeepPipe-v1.0.0.apk` | **APK — כפתור אחד: "הקנה SU לכל האפליקציות"** (arm64-v8a, debug-signed) | `BE1488F5F2...B237E6` |
-| `runas-su-aarch64-static` | "su לכל אפליקציה" למכשירי SELinux-off | `492E61FBC2...93D5A` |
+| `DeepPipe-v1.0.1.apk` | **APK — כפתור אחד: "הקנה SU לכל האפליקציות"** (arm64-v8a + x86_64, debug-signed) | `C03D9D8C2B...1AF5` |
+| `runas-su-aarch64-static` | "su לכל אפליקציה" למכשירי SELinux-off | `A6FEC5B882...50E6` |
+| `runas-su-x86_64-static` | אותה שרשרת ל-x86_64 (Android-x86/VM/לינוקס) | `CB02B73E8A...F9D5` |
+| `ssrv-aarch64-static` / `ssrv-x86_64-static` | ה-daemon (root TCP shell) | `2A8088C2E3...7B97` / `0645515B85...9523` |
 | `dirtypipe-fullroot-aarch64-static` | root מלא (לינוקס aarch64, SUID-hijack) | `C18D1DC160...FD4F41` |
 | `dirtypipe-fullroot-x86_64-static` | root מלא (לינוקס x86_64, SUID-hijack) | `1AB3288203...0F378D` |
 
+### אימות
+
+`dirtypipe-fullroot-x86_64-static` **נבדק בהצלחה** ב-QEMU 11.2 (TCG) על Alpine 3.14.0 virt,
+קרנל `5.10.43-0-virt` (לא מתוקן): הרצה מ-`nobody` (uid 65534) → shell עם `uid=0(root)`;
+hash `/bin/bbsuid` לפני/אחרי זהה; `/tmp/sh` הוסר. `dirtypipe-fullroot-aarch64-static`,
+`runas-su` וה-APK טרם נבדקו על חומרה.
+
 ### ה-APK — כפתור אחד
 
-`DeepPipe-v1.0.0.apk` (debug-signed, arm64-v8a): "בדיקת התאמה" (קרנל + SELinux),
+`DeepPipe-v1.0.1.apk` (debug-signed, arm64-v8a + x86_64): "בדיקת התאמה" (קרנל + SELinux),
 "הקנה SU לכל האפליקציות" (מריץ `librunas.so` מ-`nativeLibraryDir`), "בדיקת חיבור (id)".
 זרימה: Dirty Pipe → מזריק stub ל-`/system/bin/run-as` → מריץ (euid 0 כי SELinux כבוי) →
 `execve` ל-daemon שנכתב ל-`filesDir/ssrv` → מאזין על `127.0.0.1:5557` → משחזר run-as.
