@@ -20,6 +20,7 @@ public final class Tool {
     public final String cve;
     public final String category;
     public final String mode;
+    public final String channel;
     public final String onDevice;
     public final String run;
     public final String summary;
@@ -36,6 +37,7 @@ public final class Tool {
         cve = json.optString("cve", "");
         category = json.optString("category", "");
         mode = json.optString("mode", "pc");
+        channel = json.optString("channel", "none");
         onDevice = json.optString("on_device", "no");
         run = json.optString("run", "");
         summary = json.optString("summary", "");
@@ -110,6 +112,19 @@ public final class Tool {
         }
     }
 
+    public String channelLabel() {
+        switch (channel) {
+            case "app":
+                return "אפליקציה בלבד (ללא ADB)";
+            case "adb":
+                return "דורש shell — ADB או Shizuku";
+            case "bootloader":
+                return "דורש bootloader";
+            default:
+                return "לא ערוץ root";
+        }
+    }
+
     public String deviceLabel() {
         switch (onDevice) {
             case "yes":
@@ -151,6 +166,7 @@ public final class Tool {
             text.append("CVE: ").append(cve).append('\n');
         }
         text.append("מצב: ").append(modeLabel()).append('\n');
+        text.append("ערוץ: ").append(channelLabel()).append('\n');
         text.append("מנהל SU: ").append(manager).append('\n');
         text.append("שרידות: ").append(persistenceLabel()).append("\n\n");
         if (!requires.isEmpty()) {

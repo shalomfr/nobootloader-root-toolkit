@@ -390,6 +390,7 @@ contains no exploit code, APK, binary, or kernel module. Each entry records:
 | Field | Meaning |
 |---|---|
 | `mode` | `apk`, `shizuku`, `mixed`, `terminal`, or `pc` |
+| `channel` | How the tool is run: `app` (no ADB/shell needed), `adb` (requires ADB or Shizuku shell), `bootloader` (requires an unlocked bootloader), or `none` (research/PoC only, not a root path). `channel` is about access, not compatibility: `app` does not mean the device is vulnerable |
 | `on_device` | `yes` (documented on-device path), `partial` (on-device port/app exists but the official chain is ADB), `no` (PC-assisted) |
 | `requires` | Documented prerequisites, one string per item |
 | `manager` | Supported SU managers, or "none" when the tool does not load one |

@@ -132,6 +132,20 @@
             </span>
           </label>
 
+          <label class="field" for="f-channel">
+            <span>ערוץ root <small>(מה זמין לך?)</small></span>
+            <select id="f-channel" name="channel">
+              <option value="">לא מסונן</option>
+              <option value="app">אפליקציה בלבד (ללא ADB)</option>
+              <option value="adb">דורש shell — ADB / Shizuku</option>
+              <option value="bootloader">דורש bootloader</option>
+              <option value="none">לא ערוץ root (מחקר)</option>
+            </select>
+            <span class="field-hint">
+              סינון לפי מה שנדרש כדי להריץ את הכלי. &quot;אפליקציה בלבד&quot; לא מבטיח שהמכשיר פגיע — רק שאין צורך ב-ADB.
+            </span>
+          </label>
+
           <label class="field field-check" for="f-shizuku">
             <input id="f-shizuku" name="shizuku" type="checkbox">
             <span>Shizuku פועל ומורשה (uid 2000)</span>

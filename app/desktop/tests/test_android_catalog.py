@@ -9,6 +9,7 @@ CATALOG = APP_DIR / "android" / "app" / "src" / "main" / "assets" / "tools.json"
 DOCS_DIR = REPO_DIR / "docs"
 
 VALID_MODES = {"apk", "shizuku", "mixed", "terminal", "pc"}
+VALID_CHANNELS = {"app", "adb", "bootloader", "none"}
 VALID_ON_DEVICE = {"yes", "partial", "no"}
 VALID_PERSISTENCE = {"temp", "persistent", "unknown"}
 REQUIRED_FIELDS = (
@@ -16,6 +17,7 @@ REQUIRED_FIELDS = (
     "name",
     "category",
     "mode",
+    "channel",
     "on_device",
     "run",
     "summary",
@@ -59,6 +61,7 @@ class AndroidCatalogTests(unittest.TestCase):
         for tool in self.tools:
             with self.subTest(tool=tool["id"]):
                 self.assertIn(tool["mode"], VALID_MODES)
+                self.assertIn(tool["channel"], VALID_CHANNELS)
                 self.assertIn(tool["on_device"], VALID_ON_DEVICE)
                 self.assertIn(tool["persistence"], VALID_PERSISTENCE)
 
@@ -95,6 +98,71 @@ class AndroidCatalogTests(unittest.TestCase):
         self.assertEqual(sum(counts.values()), 14)
         self.assertEqual(counts["no"], 2)
         self.assertEqual(counts["yes"] + counts["partial"], 12)
+
+    def test_channel_is_honest_about_required_shell(self):
+        # A pc/shizuku/mixed chain always needs a shell; only pure on-device
+        # app/terminal tools may claim the no-ADB channel.
+        for tool in self.tools:
+            with self.subTest(tool=tool["id"]):
+                if tool["mode"] in ("pc", "shizuku", "mixed"):
+                    self.assertEqual(tool["channel"], "adb")
+                if tool["channel"] == "app":
+                    self.assertIn(tool["mode"], ("apk", "terminal"))
+
+    def test_catalog_channel_vocabulary_matches_finder(self):
+        data = (DOCS_DIR / "finder-data.js").read_text(encoding="utf-8")
+        for channel in ("app", "adb", "none"):
+            self.assertIn("channel: '" + channel + "'", data)
+        self.assertIn("bootloader:", data)
+        engine = (DOCS_DIR / "finder-engine.js").read_text(encoding="utf-8")
+        self.assertIn("channel: 'none'", engine)
+
+
+class FinderChannelTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.data = (DOCS_DIR / "finder-data.js").read_text(encoding="utf-8")
+        cls.engine = (DOCS_DIR / "finder-engine.js").read_text(encoding="utf-8")
+        cls.ui = (DOCS_DIR / "finder-ui.js").read_text(encoding="utf-8")
+        cls.html = (DOCS_DIR / "finder.html").read_text(encoding="utf-8")
+
+    def _block(self, source, start, end):
+        return source.split(start, 1)[1].split(end, 1)[0]
+
+    def test_every_exploit_declares_a_channel(self):
+        block = self._block(self.data, "var EXPLOITS = [", "\n  ];")
+        self.assertEqual(block.count("id: '"), block.count("channel: '"))
+
+    def test_every_port_declares_a_channel(self):
+        block = self._block(self.data, "var PORTS = [", "\n  ];")
+        records = [line for line in block.splitlines() if "family: '" in line]
+        declared = [line for line in records if "channel: '" in line]
+        self.assertEqual(len(records), 72)
+        self.assertEqual(len(records), len(declared))
+
+    def test_every_research_row_declares_a_channel(self):
+        block = self._block(self.engine, "var RESEARCH = [", "\n  ];")
+        self.assertEqual(block.count("{ id: '"), block.count("channel: '"))
+
+    def test_channel_table_covers_every_declared_value(self):
+        table = self._block(self.data, "var CHANNEL = {", "\n  };")
+        for channel in VALID_CHANNELS:
+            self.assertIn(channel + ":", table)
+        self.assertIn("CHANNEL: CHANNEL", self.data)
+
+    def test_form_exposes_channel_select_and_url_round_trip(self):
+        self.assertIn('id="f-channel"', self.html)
+        self.assertIn('name="channel"', self.html)
+        for value in VALID_CHANNELS:
+            self.assertIn('value="' + value + '"', self.html)
+        self.assertIn("el.channel = $('f-channel')", self.ui)
+        self.assertIn("channel: el.channel.value", self.ui)
+        self.assertIn("p.set('channel', inp.channel)", self.ui)
+        self.assertIn("channel: p.get('channel') || ''", self.ui)
+
+    def test_engine_filters_nothing_when_channel_is_empty(self):
+        self.assertIn("channel: input.channel || ''", self.engine)
+        self.assertIn("d.channel", self.engine)
 
 
 class AndroidCompatibilityTests(unittest.TestCase):

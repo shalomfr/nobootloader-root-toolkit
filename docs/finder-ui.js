@@ -6,7 +6,7 @@
   var DATA = window.FINDER_DATA, E = window.FINDER_ENGINE;
   if (!DATA || !E) return;
 
-  var STATUS = DATA.STATUS, FAMILY = DATA.FAMILY;
+  var STATUS = DATA.STATUS, FAMILY = DATA.FAMILY, CHANNEL = DATA.CHANNEL;
   var MFR_LABEL = DATA.MFR_LABEL, CHIPSET_LABEL = DATA.CHIPSET_LABEL;
   var CAT_LABEL = { kernel: 'אקספלויט קרנל', chipset: "צ'יפסט / דרייבר יצרן" };
 
@@ -26,6 +26,26 @@
   }
   function extLink(url, label) {
     return '<a href="' + esc(url) + '" target="_blank" rel="noopener">' + esc(label) + ' ↗</a>';
+  }
+
+  function channelMeta(meta) {
+    return CHANNEL[(meta && meta.channel) || 'none'] || CHANNEL.none;
+  }
+  function channelChip(meta) {
+    var ch = channelMeta(meta);
+    return chip('ערוץ: ' + ch.label, ch.chip);
+  }
+  function filterByChannel(ev) {
+    if (!ev.device.channel) return ev;
+    function keep(item) { return ((item.meta && item.meta.channel) || 'none') === ev.device.channel; }
+    return {
+      device: ev.device,
+      exploits: ev.exploits.filter(keep),
+      ports: ev.ports.filter(keep),
+      research: ev.research.filter(keep),
+      history: ev.history,
+      hasAnyInput: ev.hasAnyInput
+    };
   }
 
   var MODELS = [
@@ -68,6 +88,9 @@
     if (d.chipset) facts.push(chip("צ'יפסט: " + (CHIPSET_LABEL[d.chipset] || d.chipset)));
     if (d.spl) facts.push(chip('SPL: ' + d.spl.raw, 'info'));
     if (d.shizuku) facts.push(chip('Shizuku ✓', 'ok'));
+    if (d.channel && CHANNEL[d.channel]) {
+      facts.push(chip('ערוץ מסונן: ' + CHANNEL[d.channel].label, 'info'));
+    }
 
     var counts = { likely: 0, check: 0, patched: 0, unknown: 0, pending: 0, info: 0 };
     ev.exploits.forEach(function (x) {
@@ -122,6 +145,7 @@
       : '<span class="rc-title">' + esc(m.name) + '</span>';
     var chips = [chip(CAT_LABEL[m.category] || m.category, ''), chip(m.tag, '')];
     if (m.cve) chips.unshift(chip(m.cve, 'info'));
+    chips.push(channelChip(m));
     if (m.shizuku) chips.push(chip('דורש Shizuku', 'warn'));
     var req = (m.req || []).map(function (r) { return chip(r, ''); }).join('');
     var links = [];
@@ -144,9 +168,10 @@
     var html = '<section class="result-block">' +
       '<h3>אקספלויטים מתועדים <span class="count">' + active.length + '</span></h3>' +
       '<p class="block-sub">הסטטוס נגזר מגרסת הקרנל, הצ\'יפסט, גרסת Android, ה-SPL והדגם — לפי מה שמתועד בריפו. ' +
+      'התג <strong>ערוץ</strong> מציין מה נדרש כדי להריץ את הכלי: אפליקציה בלבד, shell (ADB בכבל, ADB אלחוטי או Shizuku) או bootloader. ' +
       '"כנראה פגיע" פירושו שהגרסה בטווח פגיע, אך עדיין נדרשים פורט/offsets ל-build המדויק. "לא ידוע" פירושו שאין מספיק מידע — לא שהמכשיר בטוח.</p>';
     if (active.length) html += active.map(exploitCard).join('');
-    else html += '<p class="empty-msg">אין פריטים פעילים להצגה לפי הנתונים שהוזנו.</p>';
+    else html += '<p class="empty-msg">' + (ev.device.channel ? 'אין אקספלויטים מתועדים בערוץ שנבחר. ' : '') + 'אין פריטים פעילים להצגה לפי הנתונים שהוזנו.</p>';
     if (inactive.length) {
       html += '<details class="more-details"><summary>הצג פריטים לא רלוונטיים למכשיר (' + inactive.length + ')</summary>' +
         inactive.map(exploitCard).join('') + '</details>';
@@ -161,7 +186,7 @@
   function portCard(item) {
     var p = item.meta;
     var fam = FAMILY[p.family] || { label: p.family, chip: 'info' };
-    var chips = [chip(fam.label, fam.chip)];
+    var chips = [chip(fam.label, fam.chip), channelChip(p)];
     if (p.verified) chips.push(chip('מאומת על מכשיר', 'ok'));
     if (p.nonRoot) chips.push(chip('לא ל-root עצמאי — מחקר', 'warn'));
     if (p.shizuku) chips.push(chip('דורש Shizuku', 'warn'));
@@ -188,6 +213,7 @@
     var html = '<section class="result-block">' +
       '<h3>פורטים ואפליקציות מותאמים <span class="count">' + ev.ports.length + '</span></h3>' +
       '<p class="block-sub">פורטים קהילתיים מתוך TOOLS.md והאתר. "לפי דגם" = הדגם/שם הקוד/מספר הדגם שזוהה בטקסט; השאר תואמים לפי יצרן, ענף קרנל או שהם כלים כלליים. ' +
+      'התג <strong>ערוץ</strong> מציין אם הפורט רץ כאפליקציה בלבד או דורש shell (ADB/Shizuku). ' +
       'כל פורט דורש אימות מול ה-build המדויק של המכשיר לפני שימוש.</p>';
 
     html += '<h4 class="sub-h">תואמים לדגם <span class="count">' + direct.length + '</span></h4>';
@@ -195,6 +221,9 @@
       html += direct.map(portCard).join('');
     } else {
       html += '<p class="empty-msg">' +
+        (ev.device.channel
+          ? 'אין פורט שתואם גם לדגם וגם לערוץ שנבחר. '
+          : '') +
         (ev.device.model
           ? 'לא נמצא פורט שמזכיר את הדגם שהזנת. נסה שם דגם או שם קוד אחר, או השאר את שדה הדגם ריק כדי לראות פורטים של היצרן.'
           : 'לא הוזן דגם — הזן דגם או שם קוד כדי לראות פורטים ממוקדים.') +
@@ -274,6 +303,7 @@
       kernelRaw: el.kernel.value.trim(),
       chipset: el.chipset.value,
       splRaw: el.spl.value.trim(),
+      channel: el.channel.value,
       shizuku: el.shizuku.checked
     };
   }
@@ -285,6 +315,7 @@
     el.kernel.value = data.kernelRaw || '';
     el.chipset.value = data.chipset || '';
     el.spl.value = data.splRaw || '';
+    el.channel.value = data.channel || '';
     el.shizuku.checked = !!data.shizuku;
   }
 
@@ -296,6 +327,7 @@
     if (inp.kernelRaw) p.set('kernel', inp.kernelRaw);
     if (inp.chipset) p.set('chipset', inp.chipset);
     if (inp.splRaw) p.set('spl', inp.splRaw);
+    if (inp.channel) p.set('channel', inp.channel);
     if (inp.shizuku) p.set('shizuku', '1');
     return p.toString();
   }
@@ -329,7 +361,7 @@
   function run(opts) {
     opts = opts || {};
     var inp = readInput();
-    var ev = E.evaluate(inp);
+    var ev = filterByChannel(E.evaluate(inp));
     if (!ev.hasAnyInput) {
       if (opts.fromSubmit || opts.fromExample) {
         showError("מלא לפחות שדה אחד — יצרן, דגם, גרסת Android, קרנל או צ'יפסט — כדי להתחיל.");
@@ -353,6 +385,7 @@
     el.kernel = $('f-kernel');
     el.chipset = $('f-chipset');
     el.spl = $('f-spl');
+    el.channel = $('f-channel');
     el.shizuku = $('f-shizuku');
     el.reset = $('finder-reset');
     el.msg = $('finder-msg');
@@ -388,7 +421,7 @@
         setForm({
           manufacturer: ds.mfr || '', model: ds.model || '', android: ds.android || '',
           kernelRaw: ds.kernel || '', chipset: ds.chipset || '', splRaw: ds.spl || '',
-          shizuku: ds.shizuku === '1'
+          channel: ds.channel || '', shizuku: ds.shizuku === '1'
         });
         run({ fromExample: true, scroll: true });
       });
@@ -404,6 +437,7 @@
         kernelRaw: p.get('kernel') || '',
         chipset: p.get('chipset') || '',
         splRaw: p.get('spl') || '',
+        channel: p.get('channel') || '',
         shizuku: p.get('shizuku') === '1' || p.get('shizuku') === 'true'
       };
       setForm(data);

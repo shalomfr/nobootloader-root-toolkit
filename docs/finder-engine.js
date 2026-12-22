@@ -449,16 +449,16 @@
   }
 
   var RESEARCH = [
-    { id: 'bad-epoll', name: 'Bad Epoll', cve: 'CVE-2026-46242', kind: 'UAF ב-eventpoll (ep_remove מול __fput)', docs: DOCS + 'research-and-limited.md', repo: 'https://github.com/achrafzaryouh/CVE-2026-46242', match: matchBadEpoll },
-    { id: 'adreno', name: 'Adreno KGSL', cve: 'CVE-2025-21479', kind: 'GPU micronode / SMMU → arbitrary physical R/W', docs: DOCS + 'research-and-limited.md', repo: 'https://github.com/zhuowei/cheese', match: matchAdreno },
-    { id: '21385', name: 'CVE-2026-21385', cve: 'CVE-2026-21385', kind: 'Qualcomm graphics integer overflow (נוצל in-the-wild)', docs: DOCS + 'research-and-limited.md', repo: '', match: match21385 },
-    { id: 'tlpe', name: 'TLPE', cve: 'CVE-2026-49881', kind: 'Telecom logic bug → קוד Java ב-system_server', docs: DOCS + 'research-and-limited.md', repo: 'https://github.com/Supersonic/TLPE', match: matchTlpe },
-    { id: 'zygote', name: 'Zygote command injection', cve: 'CVE-2024-31317', kind: 'Zygote command injection (uid 1000, לא root)', docs: DOCS + 'research-and-limited.md', repo: 'https://github.com/rabits/zygote-CVE-2024-31317', match: matchZygote },
-    { id: 'magica', name: 'Magica', cve: '', kind: 'עקיפת seccomp כש-SELinux כבר permissive', docs: DOCS + 'research-and-limited.md', repo: 'https://github.com/vvb2060/Magica', match: matchMagica },
-    { id: 'uar-variant', name: 'UAR variant — IPV6_ADDRFORM', cve: 'CVE-2026-143466', kind: 'UAR variant (pinet6)', docs: DOCS + 'research-and-limited.md', repo: 'https://github.com/V4bel/UAR', match: matchUarVariant },
-    { id: '43074', name: 'N-day — NebuSec', cve: 'CVE-2026-43074', kind: 'LPE ל-Linux/Android — טרם נבדק לעומק', docs: DOCS + 'research-and-limited.md', repo: 'https://github.com/NebuSec/CyberMeowfia/tree/main/security-research/Ndays/Android-CVE-2026-43074', match: match43074 },
-    { id: 'ripimali', name: 'RIPMaliUtgard', cve: '', kind: 'Mali Utgard GPU LPE (prior art)', docs: DOCS + 'research-and-limited.md', repo: 'https://github.com/lr-m/RIPMaliUtgard', match: matchRipMali },
-    { id: 'c98499', name: 'CVE-2026-98499', cve: 'CVE-2026-98499', kind: 'ToolSerial OOB read (KASLR leak לשלב בשרשרת 99491)', docs: DOCS + 'cve-2026-99491.md', repo: 'https://github.com/woshigenm/CVE-2026-99491', match: match98499 }
+    { id: 'bad-epoll', channel: 'none', name: 'Bad Epoll', cve: 'CVE-2026-46242', kind: 'UAF ב-eventpoll (ep_remove מול __fput)', docs: DOCS + 'research-and-limited.md', repo: 'https://github.com/achrafzaryouh/CVE-2026-46242', match: matchBadEpoll },
+    { id: 'adreno', channel: 'none', name: 'Adreno KGSL', cve: 'CVE-2025-21479', kind: 'GPU micronode / SMMU → arbitrary physical R/W', docs: DOCS + 'research-and-limited.md', repo: 'https://github.com/zhuowei/cheese', match: matchAdreno },
+    { id: '21385', channel: 'none', name: 'CVE-2026-21385', cve: 'CVE-2026-21385', kind: 'Qualcomm graphics integer overflow (נוצל in-the-wild)', docs: DOCS + 'research-and-limited.md', repo: '', match: match21385 },
+    { id: 'tlpe', channel: 'none', name: 'TLPE', cve: 'CVE-2026-49881', kind: 'Telecom logic bug → קוד Java ב-system_server', docs: DOCS + 'research-and-limited.md', repo: 'https://github.com/Supersonic/TLPE', match: matchTlpe },
+    { id: 'zygote', channel: 'none', name: 'Zygote command injection', cve: 'CVE-2024-31317', kind: 'Zygote command injection (uid 1000, לא root)', docs: DOCS + 'research-and-limited.md', repo: 'https://github.com/rabits/zygote-CVE-2024-31317', match: matchZygote },
+    { id: 'magica', channel: 'none', name: 'Magica', cve: '', kind: 'עקיפת seccomp כש-SELinux כבר permissive', docs: DOCS + 'research-and-limited.md', repo: 'https://github.com/vvb2060/Magica', match: matchMagica },
+    { id: 'uar-variant', channel: 'none', name: 'UAR variant — IPV6_ADDRFORM', cve: 'CVE-2026-143466', kind: 'UAR variant (pinet6)', docs: DOCS + 'research-and-limited.md', repo: 'https://github.com/V4bel/UAR', match: matchUarVariant },
+    { id: '43074', channel: 'none', name: 'N-day — NebuSec', cve: 'CVE-2026-43074', kind: 'LPE ל-Linux/Android — טרם נבדק לעומק', docs: DOCS + 'research-and-limited.md', repo: 'https://github.com/NebuSec/CyberMeowfia/tree/main/security-research/Ndays/Android-CVE-2026-43074', match: match43074 },
+    { id: 'ripimali', channel: 'none', name: 'RIPMaliUtgard', cve: '', kind: 'Mali Utgard GPU LPE (prior art)', docs: DOCS + 'research-and-limited.md', repo: 'https://github.com/lr-m/RIPMaliUtgard', match: matchRipMali },
+    { id: 'c98499', channel: 'none', name: 'CVE-2026-98499', cve: 'CVE-2026-98499', kind: 'ToolSerial OOB read (KASLR leak לשלב בשרשרת 99491)', docs: DOCS + 'cve-2026-99491.md', repo: 'https://github.com/woshigenm/CVE-2026-99491', match: match98499 }
   ];
 
   /* ---------- היסטוריה ---------- */
@@ -492,7 +492,8 @@
       chipset: input.chipset || '',
       kernelRaw: String(input.kernelRaw || '').trim(),
       splRaw: String(input.splRaw || '').trim(),
-      shizuku: !!input.shizuku
+      shizuku: !!input.shizuku,
+      channel: input.channel || ''
     };
     d.kernel = parseKernel(d.kernelRaw);
     d.spl = parseSpl(d.splRaw);
@@ -519,7 +520,7 @@
     });
     research.sort(function (a, b) { return (STATUS[a.status] || { order: 9 }).order - (STATUS[b.status] || { order: 9 }).order; });
 
-    var hasAny = !!(d.manufacturer || d.model || d.android != null || d.chipset || d.kernelRaw || d.splRaw || d.shizuku);
+    var hasAny = !!(d.manufacturer || d.model || d.android != null || d.chipset || d.kernelRaw || d.splRaw || d.shizuku || d.channel);
     return { device: d, exploits: exploits, ports: matchPorts(d), research: research, history: matchHistory(d), hasAnyInput: hasAny };
   }
 

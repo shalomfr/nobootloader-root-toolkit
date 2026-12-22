@@ -243,6 +243,11 @@ public final class MainActivity extends Activity {
         content.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
         content.setPadding(pad, pad, pad, 0);
 
+        TextView channel = new TextView(this);
+        channel.setText("ערוץ: " + tool.channelLabel());
+        channel.setTextSize(13);
+        content.addView(channel);
+
         TextView body = new TextView(this);
         body.setText(tool.describe());
         body.setTextSize(15);
