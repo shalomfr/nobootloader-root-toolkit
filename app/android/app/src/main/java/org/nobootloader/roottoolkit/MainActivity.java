@@ -831,7 +831,8 @@ public final class MainActivity extends Activity {
         layout.addView(title);
 
         TextView hint = new TextView(this);
-        hint.setText("בדיקת התאמה בקריאה בלבד, פתיחת LSPrivilege רשמי מותקן (Android 12+), "
+        hint.setText("נדרש ADB (USB או אלחוטי): אין root בלחיצה אחת, וה-root הזמני נעלם ב-reboot. "
+                + "בדיקת התאמה בקריאה בלבד, פתיחת LSPrivilege רשמי מותקן (Android 12+), "
                 + "ואפשרות להתקין APK מצורף של פורק קהילתי Android 11 (לא מאומת, arm64-v8a, "
                 + "ללא פרופיל Exynos/Android 11) ו-APK של מנהל BakaSU (משפחת KernelSU; "
                 + "התקנת המנהל לבדה אינה מעניקה root). אין כפתור הרצת ניצול ואין הרצה "

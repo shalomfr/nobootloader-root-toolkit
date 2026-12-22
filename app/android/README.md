@@ -183,6 +183,13 @@ offsets from the exact build (`boot.img`/kernel); a wrong port can cause a
 kernel panic or bootloop. Ports are probabilistic and the result is
 temporary root that disappears on reboot.
 
+**Requires ADB (USB or wireless debugging).** There is no one-tap root here:
+this screen never runs the exploit, and the exploit's `su` is installed into
+`adbd`'s mount namespace, so without `adbd` there is no daemon to reach. The
+temporary root is lost on reboot and is not available to other apps. Wireless
+debugging plus an on-device ADB client can replace the PC cable, but the port
+and offsets still have to match the exact build.
+
 **בדיקת התאמה מלאה (Full compatibility check)** runs on a background thread and
 reports:
 

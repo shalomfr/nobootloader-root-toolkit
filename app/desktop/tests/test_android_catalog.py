@@ -316,6 +316,8 @@ class GhostLockFeatureTests(unittest.TestCase):
             "onResume",
             "בדיקת התאמה מלאה",
             "פתיחת GhostLock App",
+            "נדרש ADB (USB או אלחוטי)",
+            "אין root בלחיצה אחת",
             "התקנת פורק Android 11",
             "פתיחת פורק Android 11",
             "התקנת BakaSU",
@@ -643,6 +645,8 @@ class GhostLockFeatureTests(unittest.TestCase):
             "אינה מעניקה root",
             "android12-5.10",
             "android17-6.18",
+            "Requires ADB",
+            "no one-tap root",
         ):
             with self.subTest(doc=token):
                 self.assertIn(token, self.android_readme)
@@ -673,6 +677,8 @@ class GhostLockFeatureTests(unittest.TestCase):
             "ksud late-load",
             "android12-5.10",
             "android17-6.18",
+            "נדרש ADB (USB או Wireless debugging)",
+            "אין root בלחיצה אחת",
         ):
             with self.subTest(doc_file=token):
                 self.assertIn(token, self.doc)
@@ -706,6 +712,8 @@ class GhostLockFeatureTests(unittest.TestCase):
     def test_ghostlock_guide_does_not_claim_universal_support(self):
         for token in (
             "אין בתיעוד פורט Exynos מאומת",
+            "נדרש ADB (USB או אלחוטי)",
+            "אין root בלחיצה אחת",
             "minSdk 31",
             "bootloop",
             "אינו נבנה כאן",

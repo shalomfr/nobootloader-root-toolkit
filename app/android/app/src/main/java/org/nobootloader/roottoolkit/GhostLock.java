@@ -458,6 +458,10 @@ final class GhostLock {
 
     static String guide() {
         return "מדריך GhostLock (CVE-2026-43499)\n\n"
+                + "נדרש ADB (USB או אלחוטי): כדי להריץ את הניצול צריך adb פעיל. "
+                + "אין root בלחיצה אחת: ה-companion לא מריץ ניצול, וה-su מותקן ל-mount "
+                + "namespace של adbd, כך שבלי adbd אין root זמני. גם אחרי הצלחה ה-root נעלם "
+                + "ב-reboot (ולא זמין לאפליקציות אחרים).\n\n"
                 + "1. בדקו התאמה: לחצו \"בדיקת התאמה מלאה\" כאן, ואז \"חיפוש פורט ב-Finder\". "
                 + "הזינו דגם מדויק, Android, uname -r ו-SPL.\n\n"
                 + "2. אל תעבירו payload בין מכשירים: offsets חייבים להתאים ל-build המדויק. "
