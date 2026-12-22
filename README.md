@@ -109,7 +109,7 @@
 └── docs/
     ├── index.html                     ← אתר GitHub Pages
     ├── finder.html                    ← מנוע התאמה (דף נפרד)
-    ├── finder-data.js                 ← dataset המנוע (14 כלים, 72 פורטים/כלים, 10 מחקרים)
+    ├── finder-data.js                 ← dataset המנוע (15 כלים, 72 פורטים/כלים, 10 מחקרים)
     ├── finder-engine.js               ← לוגיקת ההתאמה (טהורה, ללא DOM)
     ├── finder-ui.js                   ← שכבת UI/טופס/קישור ישיר
     ├── style.css

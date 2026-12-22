@@ -277,6 +277,7 @@
   }
 
   var MATCHERS = {
+    'deeppipe': matchDeepPipe,
     'cve-2026-43499-ghostlock': matchGhostLock,
     'dirtyfrag': matchDirtyFrag,
     'dirtywrap': matchDirtyWrap,
@@ -446,6 +447,20 @@
       return { status: 'info', reason: 'ToolSerial usage OOB read → דליפת KASLR; משמש בשרשרת CVE-2026-99491, אינו root בעצמו.' };
     }
     return { status: 'na' };
+  }
+
+  /* ---------- DeepPipe (selfbuilt, CVE-2022-0847) ---------- */
+  function matchDeepPipe(d) {
+    var k = d.kernel;
+    if (!k) return { status: 'unknown', reason: 'חסר uname -r — כדי לבדוק Dirty Pipe (קרנל 5.8–5.16) יש להזין את הקרנל.' };
+    if (verLt(k, '5.8')) return { status: 'na', reason: 'קרנל ' + k.ver + ' — מתחת ל-5.8; Dirty Pipe לא קיים בענף.' };
+    if (k.major > 5 || (k.major === 5 && k.minor >= 17)) return { status: 'na', reason: 'קרנל ' + k.ver + ' — אחרי התיקון upstream (5.17).' };
+    var fixed = (k.minor === 16 && verGte(k, '5.16.11')) ||
+                (k.minor === 15 && verGte(k, '5.15.25')) ||
+                (k.minor === 10 && verGte(k, '5.10.102'));
+    if (fixed) return { status: 'na', reason: 'קרנל ' + k.ver + ' — גרסה מתוקנת (5.16.11 / 5.15.25 / 5.10.102).' };
+    if (d.spl && splGte(d.spl, 2022, 4, 1)) return { status: 'patched', reason: 'SPL ' + d.spl.raw + ' — התיקון נכנס באנדרואיד באפריל 2022.' };
+    return { status: 'likely', reason: 'קרנל ' + k.ver + ' בטווח הפגיע 5.8–5.16. ל-DeepPipe (runas-su) נדרש בנוסף SELinux Disabled/Permissive מראש (head units / TV boxes); על enforcing — לא עובד.' };
   }
 
   var RESEARCH = [
