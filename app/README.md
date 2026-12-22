@@ -100,7 +100,7 @@ app/
   desktop/                 # Python 3.11+ / PySide6 control center
     main.py                # ADB inspection, partitions, security, JSON report, Finder, CLI
     requirements.txt
-    tests/                 # 76 pure unit tests (no ADB, no PySide6)
+    tests/                 # 77 pure unit tests (no ADB, no PySide6)
   android/                 # Java companion: build info + on-device tool catalog
     settings.gradle.kts
     build.gradle.kts
